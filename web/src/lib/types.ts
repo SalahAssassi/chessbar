@@ -89,6 +89,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 export type VenuePin = {
+  id: number;
   slug: string;
   name: string;
   city: string;
@@ -206,4 +207,52 @@ export type TicketPack = {
   tickets: number;
   price_cents: number;
   unit_price_cents: number;
+};
+
+export type VenueReport = {
+  venue: string;
+  month: string;
+  month_label: string;
+  tournaments: {
+    tournament: string;
+    slug: string;
+    venue: string;
+    starts_at: string;
+    players: number;
+    capacity: number;
+    fill_rate: number;
+    gross_cents: number;
+    venue_share_cents: number;
+    platform_share_cents: number;
+  }[];
+  tournaments_count: number;
+  players: number;
+  fill_rate: number;
+  ticket_revenue_cents?: number;
+  indirect_revenue_cents?: number;
+  unit_price_cents?: number;
+  invoice_amount_cents?: number;
+  gross_revenue_cents?: number;
+};
+
+export type Invoice = {
+  number: string;
+  month: string;
+  players_count: number;
+  tournaments_count: number;
+  unit_price_cents: number;
+  amount_cents: number;
+  status: "issued" | "paid" | "cancelled";
+  issued_at: string;
+  paid_at: string | null;
+};
+
+export type ConnectStatus = { has_account: boolean; payouts_enabled: boolean };
+
+export const TOURNAMENT_STATUS_LABELS: Record<TournamentStatus, string> = {
+  draft: "Brouillon",
+  published: "Inscriptions ouvertes",
+  ongoing: "En cours",
+  finished: "Terminé",
+  cancelled: "Annulé",
 };
