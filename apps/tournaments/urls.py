@@ -1,5 +1,10 @@
-from django.urls import path
+from rest_framework.routers import DefaultRouter
+
+from .views import TournamentViewSet
 
 app_name = "tournaments"
 
-urlpatterns: list = []
+router = DefaultRouter()
+router.register("", TournamentViewSet, basename="tournament")
+
+urlpatterns = router.urls

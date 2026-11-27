@@ -1,3 +1,115 @@
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404
+from rest_framework import permissions, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.response import Response
 
-# Create your views here.
+from apps.accounts.models import User
+
+from . import services
+from .models import Game, Tournament
+from .serializers import ResultSerializer, RoundSerializer, TournamentSerializer
+
+ORGANIZER_ROLES = {User.Role.ORGANIZER, User.Role.VENUE_OWNER, User.Role.ADMIN}
+
+
+def _is_manager(user, tournament) -> bool:
+    return user.is_staff or tournament.organizer_id == user.id
+
+
+class TournamentViewSet(viewsets.ModelViewSet):
+    """
+    Public : calendrier des tournois publiés (filtre par ville, bar, statut).
+    Organisateur : crée, modifie, lance le tournoi, génère les rondes, saisit les résultats.
+    Joueur : s'inscrit / se désinscrit.
+    """
+
+    serializer_class = TournamentSerializer
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    lookup_field = "slug"
+    filterset_fields = {"venue__city": ["exact", "iexact"], "venue__slug": ["exact"],
+                        "status": ["exact"], "starts_at": ["gte", "lte"]}
+
+    def get_queryset(self):
+        qs = Tournament.objects.select_related("venue", "organizer")
+        user = self.request.user
+        if user.is_authenticated and user.is_staff:
+            return qs
+        visible = qs.exclude(status__in=[Tournament.Status.DRAFT, Tournament.Status.CANCELLED])
+        if user.is_authenticated:
+            return visible | qs.filter(organizer=user)
+        return visible
+
+    def perform_create(self, serializer):
+        if self.request.user.role not in ORGANIZER_ROLES and not self.request.user.is_staff:
+            raise PermissionDenied("Seuls les organisateurs peuvent créer un tournoi.")
+        serializer.save(organizer=self.request.user)
+
+    def perform_update(self, serializer):
+        if not _is_manager(self.request.user, serializer.instance):
+            raise PermissionDenied("Tu n'es pas l'organisateur de ce tournoi.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not _is_manager(self.request.user, instance):
+            raise PermissionDenied("Tu n'es pas l'organisateur de ce tournoi.")
+        instance.status = Tournament.Status.CANCELLED  # on annule, on ne supprime pas
+        instance.save(update_fields=["status", "updated_at"])
+
+    def _run(self, fn, *args, ok_status=status.HTTP_200_OK, payload=None):
+        try:
+            result = fn(*args)
+        except services.TournamentError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(payload(result) if payload else {"detail": "ok"}, status=ok_status)
+
+    # --- Joueur ---------------------------------------------------------------
+    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
+    def register(self, request, slug=None):
+        return self._run(services.register_player, self.get_object(), request.user,
+                         ok_status=status.HTTP_201_CREATED,
+                         payload=lambda r: {"status": r.status})
+
+    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
+    def unregister(self, request, slug=None):
+        return self._run(services.cancel_registration, self.get_object(), request.user)
+
+    # --- Public ---------------------------------------------------------------
+    @action(detail=True, methods=["get"], permission_classes=[permissions.AllowAny])
+    def rounds(self, request, slug=None):
+        rounds = self.get_object().rounds.prefetch_related("games__white", "games__black")
+        return Response(RoundSerializer(rounds, many=True).data)
+
+    @action(detail=True, methods=["get"], permission_classes=[permissions.AllowAny])
+    def standings(self, request, slug=None):
+        return Response(services.standings(self.get_object()))
+
+    # --- Organisateur ---------------------------------------------------------
+    def _manager_object(self):
+        tournament = self.get_object()
+        if not _is_manager(self.request.user, tournament):
+            raise PermissionDenied("Tu n'es pas l'organisateur de ce tournoi.")
+        return tournament
+
+    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
+    def start(self, request, slug=None):
+        return self._run(services.start_tournament, self._manager_object(),
+                         payload=lambda rounds: {"rounds": len(rounds)})
+
+    @action(detail=True, methods=["post"], url_path="next-round",
+            permission_classes=[permissions.IsAuthenticated])
+    def next_round(self, request, slug=None):
+        return self._run(services.next_swiss_round, self._manager_object(),
+                         ok_status=status.HTTP_201_CREATED,
+                         payload=lambda r: RoundSerializer(r).data)
+
+    @action(detail=True, methods=["post"], url_path=r"games/(?P<game_id>\d+)/result",
+            permission_classes=[permissions.IsAuthenticated])
+    def result(self, request, slug=None, game_id=None):
+        tournament = self._manager_object()
+        game = get_object_or_404(Game, pk=game_id, round__tournament=tournament)
+        data = ResultSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        return self._run(services.record_result, game, data.validated_data["result"],
+                         payload=lambda g: {"game": g.id, "result": g.result,
+                                            "tournament_status": g.round.tournament.status})
