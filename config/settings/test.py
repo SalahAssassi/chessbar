@@ -1,5 +1,7 @@
 """Réglages des tests : rapides et sans dépendance externe (Stripe, emails, Redis)."""
 
+import tempfile
+
 from .base import *  # noqa: F403
 
 DEBUG = False
@@ -10,3 +12,5 @@ CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
 STRIPE_SECRET_KEY = "sk_test_dummy"
 STRIPE_WEBHOOK_SECRET = "whsec_test_dummy"
+MEDIA_ROOT = tempfile.mkdtemp(prefix="chessbar-media-")
+PRIVATE_MEDIA_ROOT = tempfile.mkdtemp(prefix="chessbar-private-")

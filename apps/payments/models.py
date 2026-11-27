@@ -113,6 +113,14 @@ class Payment(models.Model):
         related_name="payments",
         verbose_name="tournoi",
     )
+    course = models.ForeignKey(
+        "academy.Course",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="payments",
+        verbose_name="cours",
+    )
     ticket_pack = models.ForeignKey(
         "ticketing.TicketPack",
         on_delete=models.PROTECT,

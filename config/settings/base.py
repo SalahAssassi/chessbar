@@ -92,6 +92,9 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Fichiers privés (PDF de cours) : jamais servis directement, uniquement par URL signée
+PRIVATE_MEDIA_ROOT = env.path("PRIVATE_MEDIA_ROOT", default=BASE_DIR / "private_media")
+PRIVATE_DOWNLOAD_MAX_AGE = 10 * 60  # secondes de validité d'un lien de téléchargement
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -139,6 +142,14 @@ CELERY_BEAT_SCHEDULE = {
 
 # URL du front (redirections Stripe, liens dans les emails)
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
+
+# --- Vidéos (Cloudflare Stream, lecture par jeton signé) ---------------------------
+CLOUDFLARE_ACCOUNT_ID = env("CLOUDFLARE_ACCOUNT_ID", default="")
+CLOUDFLARE_STREAM_API_TOKEN = env("CLOUDFLARE_STREAM_API_TOKEN", default="")
+CLOUDFLARE_STREAM_CUSTOMER_CODE = env("CLOUDFLARE_STREAM_CUSTOMER_CODE", default="")
+CLOUDFLARE_STREAM_KEY_ID = env("CLOUDFLARE_STREAM_KEY_ID", default="")
+CLOUDFLARE_STREAM_SIGNING_KEY = env("CLOUDFLARE_STREAM_SIGNING_KEY", default="")  # PEM en base64
+VIDEO_TOKEN_MAX_AGE = 2 * 60 * 60  # secondes
 
 # --- Stripe -----------------------------------------------------------------
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")

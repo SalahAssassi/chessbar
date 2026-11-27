@@ -182,16 +182,24 @@ def open_checkout(payment: Payment, *, product_name: str, return_path: str) -> C
     return CheckoutStart(payment=payment, checkout_url=session.url, created=True)
 
 
-def create_pending_payment(user, *, sale_type: str, amount_cents: int, **links) -> Payment:
-    """Enregistre un paiement « en attente » avec sa répartition figée."""
+def create_pending_payment(
+    user, *, sale_type: str, amount_cents: int, has_venue: bool = True, **links
+) -> Payment:
+    """Enregistre un paiement « en attente » avec sa répartition figée.
+
+    Sans bar rattaché (`has_venue=False`), la part « bar » revient à la plateforme.
+    """
     split = compute_split(amount_cents, sale_type)
+    platform, venue = split.platform, split.venue
+    if not has_venue:
+        platform, venue = platform + venue, 0
     return Payment.objects.create(
         user=user,
         sale_type=sale_type,
         amount_cents=amount_cents,
         currency=CURRENCY,
-        platform_amount_cents=split.platform,
-        venue_amount_cents=split.venue,
+        platform_amount_cents=platform,
+        venue_amount_cents=venue,
         coach_amount_cents=split.coach,
         **links,
     )
@@ -325,8 +333,7 @@ def _fulfill(session: dict[str, Any]) -> None:
             return
     payment.status = Payment.Status.PAID
     payment.save()
-    if payment.tournament_id:
-        _create_transfers(payment, payment.tournament)
+    _create_transfers(payment)
     payment_paid.send(sender=Payment, payment=payment)
 
 
@@ -353,6 +360,11 @@ def _fulfill_tournament_ticket(payment: Payment) -> None:
 _FULFILLERS: dict[str, Callable[[Payment], None]] = {
     SaleType.TOURNAMENT_TICKET: _fulfill_tournament_ticket,
 }
+
+
+def register_fulfiller(sale_type: str, fulfiller: Callable[[Payment], None]) -> None:
+    """Un module (ex. académie) honore ses ventes ; FulfillmentRejected si impossible."""
+    _FULFILLERS[sale_type] = fulfiller
 
 
 def _on_session_closed(final_status: str) -> Callable[[dict[str, Any]], None]:
@@ -400,25 +412,40 @@ def record_paid_invoice(user, *, sale_type: str, amount_cents: int, invoice_id: 
 
 
 # --- Reversements Stripe Connect -------------------------------------------------
-def _create_transfers(payment: Payment, tournament: Tournament) -> None:
-    """Crée le reversement du bar ; la part plateforme reste sur le compte de la plateforme."""
-    if payment.venue_amount_cents <= 0:
-        return
-    recipient = tournament.venue.owner
-    transfer = Transfer.objects.create(
-        payment=payment,
-        beneficiary=Transfer.Beneficiary.VENUE,
-        recipient=recipient,
-        amount_cents=payment.venue_amount_cents,
-        currency=payment.currency,
-        status=(
-            Transfer.Status.PENDING
-            if recipient.can_receive_payouts
-            else Transfer.Status.AWAITING_ONBOARDING
-        ),
-    )
-    if transfer.status == Transfer.Status.PENDING:
-        transaction.on_commit(lambda: execute_transfer(transfer.pk))
+def _recipients(payment: Payment) -> list[tuple[str, object, int]]:
+    """Bénéficiaires d'un paiement : (rôle, utilisateur, montant). La plateforme garde le reste."""
+    venue = None
+    if payment.tournament_id:
+        venue = payment.tournament.venue
+    elif payment.course_id and payment.course.venue_id:
+        venue = payment.course.venue
+    result = []
+    if venue and payment.venue_amount_cents > 0:
+        result.append((Transfer.Beneficiary.VENUE, venue.owner, payment.venue_amount_cents))
+    if payment.course_id and payment.coach_amount_cents > 0:
+        result.append(
+            (Transfer.Beneficiary.COACH, payment.course.coach, payment.coach_amount_cents)
+        )
+    return result
+
+
+def _create_transfers(payment: Payment) -> None:
+    """Crée les reversements (bar, formateur) ; envoyés après validation de la transaction."""
+    for beneficiary, recipient, amount in _recipients(payment):
+        transfer = Transfer.objects.create(
+            payment=payment,
+            beneficiary=beneficiary,
+            recipient=recipient,
+            amount_cents=amount,
+            currency=payment.currency,
+            status=(
+                Transfer.Status.PENDING
+                if recipient.can_receive_payouts
+                else Transfer.Status.AWAITING_ONBOARDING
+            ),
+        )
+        if transfer.status == Transfer.Status.PENDING:
+            transaction.on_commit(lambda pk=transfer.pk: execute_transfer(pk))
 
 
 def execute_transfer(transfer_id: int) -> Transfer:
