@@ -1,0 +1,297 @@
+"use client";
+
+import { ContactShadows } from "@react-three/drei";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+
+import { initialPieces, type Piece, type PieceKind, placementsAt } from "./opening";
+
+/** Profils (rayon, hauteur) des pièces, tournés autour de l'axe vertical. */
+const BASE: [number, number][] = [
+  [0, 0],
+  [0.36, 0],
+  [0.36, 0.06],
+  [0.3, 0.1],
+  [0.26, 0.14],
+];
+const PROFILES: Record<PieceKind, [number, number][]> = {
+  pawn: [
+    ...BASE,
+    [0.14, 0.2],
+    [0.11, 0.42],
+    [0.2, 0.46],
+    [0.12, 0.5],
+    [0.16, 0.6],
+    [0.14, 0.7],
+    [0.08, 0.75],
+    [0, 0.77],
+  ],
+  rook: [
+    ...BASE,
+    [0.2, 0.2],
+    [0.2, 0.62],
+    [0.26, 0.66],
+    [0.26, 0.8],
+    [0.18, 0.8],
+    [0.18, 0.74],
+    [0, 0.74],
+  ],
+  bishop: [
+    ...BASE,
+    [0.13, 0.22],
+    [0.1, 0.55],
+    [0.2, 0.6],
+    [0.12, 0.64],
+    [0.17, 0.75],
+    [0.15, 0.88],
+    [0.06, 0.98],
+    [0.07, 1.02],
+    [0, 1.06],
+  ],
+  queen: [
+    ...BASE,
+    [0.15, 0.24],
+    [0.11, 0.75],
+    [0.22, 0.8],
+    [0.14, 0.84],
+    [0.24, 1.02],
+    [0.18, 1.04],
+    [0.08, 1.06],
+    [0.07, 1.1],
+    [0, 1.12],
+  ],
+  king: [
+    ...BASE,
+    [0.16, 0.24],
+    [0.12, 0.8],
+    [0.23, 0.85],
+    [0.15, 0.9],
+    [0.21, 1.06],
+    [0.12, 1.1],
+    [0, 1.12],
+  ],
+  knight: [...BASE, [0.17, 0.24], [0.14, 0.3], [0, 0.32]],
+}; // fmt: skip
+
+const COLORS = {
+  white: "#f4efe6",
+  black: "#1c1f26",
+  light: "#e8dcc4",
+  dark: "#6b4f3a",
+  frame: "#3d2c20",
+  brass: "#c9a227",
+};
+
+function useGeometries() {
+  return useMemo(() => {
+    const lathes = Object.fromEntries(
+      Object.entries(PROFILES).map(([kind, points]) => [
+        kind,
+        new THREE.LatheGeometry(
+          points.map(([r, y]) => new THREE.Vector2(r, y)),
+          28,
+        ),
+      ]),
+    ) as Record<PieceKind, THREE.LatheGeometry>;
+
+    // Tête du cavalier : profil extrudé
+    const head = new THREE.Shape();
+    head.moveTo(-0.16, 0);
+    head.lineTo(0.18, 0);
+    head.quadraticCurveTo(0.24, 0.42, 0.06, 0.7);
+    head.lineTo(-0.02, 0.62);
+    head.quadraticCurveTo(-0.22, 0.56, -0.3, 0.38);
+    head.lineTo(-0.22, 0.3);
+    head.quadraticCurveTo(-0.08, 0.34, -0.04, 0.26);
+    head.quadraticCurveTo(-0.18, 0.14, -0.16, 0);
+    const knightHead = new THREE.ExtrudeGeometry(head, {
+      depth: 0.18,
+      bevelEnabled: true,
+      bevelThickness: 0.03,
+      bevelSize: 0.03,
+      bevelSegments: 2,
+    });
+    knightHead.translate(0, 0.3, -0.09);
+
+    const square = new THREE.BoxGeometry(1, 0.12, 1);
+    const crossV = new THREE.BoxGeometry(0.05, 0.2, 0.05);
+    const crossH = new THREE.BoxGeometry(0.16, 0.05, 0.05);
+    return { lathes, knightHead, square, crossV, crossH };
+  }, []);
+}
+
+function useMaterials() {
+  return useMemo(
+    () => ({
+      white: new THREE.MeshStandardMaterial({
+        color: COLORS.white,
+        roughness: 0.35,
+        metalness: 0.05,
+      }),
+      black: new THREE.MeshStandardMaterial({
+        color: COLORS.black,
+        roughness: 0.28,
+        metalness: 0.15,
+      }),
+      light: new THREE.MeshStandardMaterial({ color: COLORS.light, roughness: 0.6 }),
+      dark: new THREE.MeshStandardMaterial({ color: COLORS.dark, roughness: 0.55 }),
+      frame: new THREE.MeshStandardMaterial({ color: COLORS.frame, roughness: 0.5 }),
+      brass: new THREE.MeshStandardMaterial({
+        color: COLORS.brass,
+        roughness: 0.3,
+        metalness: 0.8,
+      }),
+    }),
+    [],
+  );
+}
+
+function Board({
+  geometries,
+  materials,
+}: {
+  geometries: ReturnType<typeof useGeometries>;
+  materials: ReturnType<typeof useMaterials>;
+}) {
+  const light = useRef<THREE.InstancedMesh>(null);
+  const dark = useRef<THREE.InstancedMesh>(null);
+  useEffect(() => {
+    const matrix = new THREE.Matrix4();
+    let l = 0;
+    let d = 0;
+    for (let file = 0; file < 8; file++) {
+      for (let rank = 0; rank < 8; rank++) {
+        matrix.setPosition(file - 3.5, -0.06, rank - 3.5);
+        // rank 0 = 8e rangée : a8 est une case claire
+        if ((file + rank) % 2 === 1) dark.current?.setMatrixAt(d++, matrix);
+        else light.current?.setMatrixAt(l++, matrix);
+      }
+    }
+    if (light.current) light.current.instanceMatrix.needsUpdate = true;
+    if (dark.current) dark.current.instanceMatrix.needsUpdate = true;
+  }, []);
+  return (
+    <group>
+      <instancedMesh ref={light} args={[geometries.square, materials.light, 32]} receiveShadow />
+      <instancedMesh ref={dark} args={[geometries.square, materials.dark, 32]} receiveShadow />
+      <mesh position={[0, -0.1, 0]} material={materials.frame}>
+        <boxGeometry args={[8.8, 0.16, 8.8]} />
+      </mesh>
+    </group>
+  );
+}
+
+function PieceMesh({
+  piece,
+  geometries,
+  material,
+  brass,
+  register,
+}: {
+  piece: Piece;
+  geometries: ReturnType<typeof useGeometries>;
+  material: THREE.Material;
+  brass: THREE.Material;
+  register: (id: string, group: THREE.Group | null) => void;
+}) {
+  // Cavaliers vus de profil depuis la caméra ; les noirs en miroir des blancs
+  const facing = piece.kind === "knight" && piece.color === "black" ? Math.PI : 0;
+  return (
+    <group ref={(g) => register(piece.id, g)} rotation={[0, facing, 0]}>
+      <mesh geometry={geometries.lathes[piece.kind]} material={material} castShadow />
+      {piece.kind === "knight" ? (
+        <mesh geometry={geometries.knightHead} material={material} castShadow />
+      ) : null}
+      {piece.kind === "king" ? (
+        <group position={[0, 1.2, 0]}>
+          <mesh geometry={geometries.crossV} material={brass} />
+          <mesh geometry={geometries.crossH} material={brass} position={[0, 0.03, 0]} />
+        </group>
+      ) : null}
+      {piece.kind === "queen" ? (
+        <mesh position={[0, 1.15, 0]} material={brass}>
+          <sphereGeometry args={[0.05, 12, 12]} />
+        </mesh>
+      ) : null}
+    </group>
+  );
+}
+
+function Pieces() {
+  const geometries = useGeometries();
+  const materials = useMaterials();
+  const pieces = useMemo(() => initialPieces(), []);
+  const groups = useRef(new Map<string, THREE.Group>());
+  const turntable = useRef<THREE.Group>(null);
+
+  useFrame(({ clock }) => {
+    const seconds = clock.getElapsedTime();
+    for (const [id, place] of placementsAt(pieces, seconds)) {
+      groups.current.get(id)?.position.set(place.x, place.lift, place.z);
+    }
+    // Caméra qui tourne lentement : on fait pivoter le plateau
+    if (turntable.current) turntable.current.rotation.y = Math.sin(seconds * 0.12) * 0.35;
+  });
+
+  const register = (id: string, group: THREE.Group | null) => {
+    if (group) groups.current.set(id, group);
+    else groups.current.delete(id);
+  };
+
+  return (
+    <group ref={turntable}>
+      <Board geometries={geometries} materials={materials} />
+      {pieces.map((piece) => (
+        <PieceMesh
+          key={piece.id}
+          piece={piece}
+          geometries={geometries}
+          material={piece.color === "white" ? materials.white : materials.black}
+          brass={materials.brass}
+          register={register}
+        />
+      ))}
+    </group>
+  );
+}
+
+/** Échiquier 3D animé. Rendu suspendu quand il sort de l'écran (économie de batterie). */
+export default function ChessScene({ onReady }: { onReady?: () => void }) {
+  const wrapper = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const node = wrapper.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={wrapper} className="size-full">
+      <Canvas
+        dpr={[1, 1.75]}
+        frameloop={visible ? "always" : "never"}
+        camera={{ position: [0, 10.5, 11.7], fov: 40 }}
+        gl={{ antialias: true, powerPreference: "low-power" }}
+        onCreated={() => onReady?.()}
+        aria-hidden
+      >
+        <hemisphereLight args={["#f4efe6", "#0f1115", 0.9]} />
+        <directionalLight position={[5, 9, 4]} intensity={1.6} />
+        <directionalLight position={[-6, 4, -3]} intensity={0.35} color="#c9a227" />
+        <Pieces />
+        <ContactShadows
+          position={[0, -0.19, 0]}
+          opacity={0.55}
+          scale={14}
+          blur={2.4}
+          far={3}
+          resolution={512}
+        />
+      </Canvas>
+    </div>
+  );
+}

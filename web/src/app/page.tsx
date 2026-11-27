@@ -1,6 +1,8 @@
 import { GraduationCapIcon, MapPinIcon, TrophyIcon } from "lucide-react";
 import Link from "next/link";
 
+import { HeroBoard } from "@/components/home/hero-board";
+import { StaticBoard } from "@/components/home/static-board";
 import { buttonVariants } from "@/components/ui/button";
 
 const FEATURES = [
@@ -45,14 +47,7 @@ export default function HomePage() {
             </Link>
           </div>
         </div>
-        <div
-          aria-hidden
-          className="mx-auto grid aspect-square w-full max-w-md grid-cols-8 overflow-hidden rounded-2xl border border-walnut/60 shadow-2xl"
-        >
-          {Array.from({ length: 64 }, (_, i) => (
-            <div key={i} className={(Math.floor(i / 8) + i) % 2 === 0 ? "bg-ivory" : "bg-walnut"} />
-          ))}
-        </div>
+        <HeroBoard fallback={<StaticBoard />} />
       </section>
       <section aria-labelledby="pourquoi" className="mx-auto max-w-6xl px-4 pb-16">
         <h2 id="pourquoi" className="sr-only">

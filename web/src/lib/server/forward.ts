@@ -34,12 +34,17 @@ async function call(options: ForwardOptions, token: string | null, body?: ArrayB
 export async function forward(options: ForwardOptions): Promise<Response> {
   const hasBody = !["GET", "HEAD"].includes(options.method);
   const body = hasBody ? await options.request.arrayBuffer() : undefined;
-  let token = await accessToken();
-  if (!token) token = await refreshTokens();
-  let upstream = await call(options, token, body);
-  if (upstream.status === 401 && token) {
-    const renewed = await refreshTokens();
-    if (renewed) upstream = await call(options, renewed, body);
+  let upstream: Response;
+  try {
+    let token = await accessToken();
+    if (!token) token = await refreshTokens();
+    upstream = await call(options, token, body);
+    if (upstream.status === 401 && token) {
+      const renewed = await refreshTokens();
+      if (renewed) upstream = await call(options, renewed, body);
+    }
+  } catch {
+    return jsonError(UNAVAILABLE, 503);
   }
   const headers = new Headers();
   for (const name of PASSTHROUGH) {
@@ -51,6 +56,8 @@ export async function forward(options: ForwardOptions): Promise<Response> {
     headers,
   });
 }
+
+export const UNAVAILABLE = "Le service est momentanément indisponible. Réessaie plus tard.";
 
 export function jsonError(detail: string, status: number) {
   return Response.json({ detail }, { status });

@@ -1,16 +1,21 @@
 import "server-only";
 
-import { clientHeaders, jsonError } from "./forward";
+import { clientHeaders, jsonError, UNAVAILABLE } from "./forward";
 import { API_URL, isSameOrigin, saveTokens, type Tokens } from "./session";
 
 /** Connexion auprès de l'API puis dépôt des jetons dans les cookies httpOnly. */
 export async function login(request: Request, email: string, password: string) {
-  const res = await fetch(`${API_URL}/auth/token/`, {
-    method: "POST",
-    headers: { ...clientHeaders(request), "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/auth/token/`, {
+      method: "POST",
+      headers: { ...clientHeaders(request), "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+      cache: "no-store",
+    });
+  } catch {
+    return jsonError(UNAVAILABLE, 503);
+  }
   if (res.status === 401) {
     return jsonError("Email ou mot de passe incorrect.", 401);
   }
