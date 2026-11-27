@@ -14,6 +14,8 @@ CURRENCY = "eur"
 class SaleType(models.TextChoices):
     TOURNAMENT_TICKET = "tournament_ticket", "Ticket de tournoi"
     COURSE = "course", "Cours / formation"
+    TICKET_PACK = "ticket_pack", "Pack de tickets"
+    SUBSCRIPTION = "subscription", "Abonnement"
 
 
 class RevenueSplitRule(models.Model):
@@ -28,6 +30,9 @@ class RevenueSplitRule(models.Model):
     ALLOWED = {
         SaleType.TOURNAMENT_TICKET: {"venue", "platform"},
         SaleType.COURSE: {"coach", "venue", "platform"},
+        # Packs et abonnements ne sont liés à aucun bar au moment de l'achat (voir DECISIONS D8)
+        SaleType.TICKET_PACK: {"platform"},
+        SaleType.SUBSCRIPTION: {"platform"},
     }
 
     sale_type = models.CharField(
@@ -67,7 +72,9 @@ class RevenueSplitRule(models.Model):
         errors = {}
         allowed = self.ALLOWED.get(self.sale_type, set())
         if "coach" not in allowed and self.coach_percent:
-            errors["coach_percent"] = "Le formateur ne touche rien sur un ticket de tournoi."
+            errors["coach_percent"] = "Le formateur ne touche rien sur ce type de vente."
+        if "venue" not in allowed and self.venue_percent:
+            errors["venue_percent"] = "Le bar ne touche rien sur ce type de vente."
         total = (self.platform_percent or 0) + (self.venue_percent or 0) + (self.coach_percent or 0)
         if total != 100:
             errors["__all__"] = f"Le total doit faire 100 % (actuellement {total} %)."
@@ -105,6 +112,14 @@ class Payment(models.Model):
         blank=True,
         related_name="payments",
         verbose_name="tournoi",
+    )
+    ticket_pack = models.ForeignKey(
+        "ticketing.TicketPack",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="payments",
+        verbose_name="pack de tickets",
     )
     registration = models.ForeignKey(
         "tournaments.Registration",

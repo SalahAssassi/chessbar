@@ -11,7 +11,7 @@ class RevenueSplitTests(TestCase):
     """Les règles par défaut sont créées par la migration 0002."""
 
     def test_default_rules_exist(self):
-        self.assertEqual(RevenueSplitRule.objects.count(), 2)
+        self.assertEqual(RevenueSplitRule.objects.count(), len(SaleType))
 
     def test_ticket_split_venue_and_platform_only(self):
         s = compute_split(1000, SaleType.TOURNAMENT_TICKET)  # 10 €

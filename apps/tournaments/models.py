@@ -101,6 +101,12 @@ class Registration(models.Model):
         CONFIRMED = "confirmed", "Confirmée"
         CANCELLED = "cancelled", "Annulée"
 
+    class PaymentMethod(models.TextChoices):
+        FREE = "free", "Gratuit"
+        CARD = "card", "Carte (Stripe)"
+        TICKET = "ticket", "Ticket du solde"
+        SUBSCRIPTION = "subscription", "Abonnement"
+
     tournament = models.ForeignKey(
         Tournament, on_delete=models.CASCADE, related_name="registrations"
     )
@@ -108,6 +114,12 @@ class Registration(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="registrations"
     )
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING_PAYMENT)
+    payment_method = models.CharField(
+        "moyen de paiement",
+        max_length=12,
+        choices=PaymentMethod.choices,
+        default=PaymentMethod.FREE,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

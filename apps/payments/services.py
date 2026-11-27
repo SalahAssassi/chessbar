@@ -16,6 +16,7 @@ from apps.tournaments.services import TournamentError, register_player
 
 from . import gateway
 from .models import CURRENCY, Payment, RevenueSplitRule, SaleType, StripeEvent, Transfer
+from .signals import payment_paid
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +60,7 @@ def compute_split(amount_cents: int, sale_type: str) -> Split:
     return Split(total=amount_cents, platform=platform, venue=venue, coach=coach)
 
 
-# --- Achat d'un ticket de tournoi ------------------------------------------------
+# --- Erreurs et checkout -----------------------------------------------------------
 class PaymentError(Exception):
     """Erreur métier affichée telle quelle à l'utilisateur."""
 
@@ -122,46 +123,38 @@ def _reserve_ticket_payment(tournament: Tournament, user) -> tuple[Payment, bool
             pending.save(update_fields=["status", "updated_at"])
     else:
         try:
-            registration = register_player(tournament, user, via_payment=True)
+            registration = register_player(
+                tournament, user, payment_method=Registration.PaymentMethod.CARD
+            )
         except TournamentError as exc:
             raise PaymentError(str(exc)) from exc
 
-    amount = tournament.ticket_price_cents
-    split = compute_split(amount, SaleType.TOURNAMENT_TICKET)
-    payment = Payment.objects.create(
-        user=user,
+    payment = create_pending_payment(
+        user,
         sale_type=SaleType.TOURNAMENT_TICKET,
+        amount_cents=tournament.ticket_price_cents,
         tournament=tournament,
         registration=registration,
-        amount_cents=amount,
-        currency=CURRENCY,
-        platform_amount_cents=split.platform,
-        venue_amount_cents=split.venue,
-        coach_amount_cents=split.coach,
     )
     return payment, False
 
 
-def start_tournament_ticket_checkout(tournament: Tournament, user) -> CheckoutStart:
-    """Achat d'un ticket à l'unité pour un tournoi : renvoie l'URL Stripe Checkout."""
-    payment, reused = _reserve_ticket_payment(tournament, user)
-    if reused:
-        return CheckoutStart(
-            payment=payment, checkout_url=payment.stripe_checkout_url, created=False
-        )
+def open_checkout(payment: Payment, *, product_name: str, return_path: str) -> CheckoutStart:
+    """Crée la session Stripe Checkout d'un paiement déjà enregistré (statut « en attente »).
 
-    page = f"{settings.FRONTEND_URL.rstrip('/')}/tournois/{tournament.slug}"
+    Appel externe hors transaction : on ne garde aucun verrou pendant l'appel à Stripe.
+    """
+    page = f"{settings.FRONTEND_URL.rstrip('/')}/{return_path.lstrip('/')}"
     try:
-        # Appel externe hors transaction : on ne garde pas le verrou du tournoi pendant Stripe
         session = gateway.create_checkout_session(
             payment_id=payment.pk,
             sale_type=payment.sale_type,
             amount_cents=payment.amount_cents,
             currency=payment.currency,
-            product_name=f"Ticket — {tournament.title}",
+            product_name=product_name,
             success_url=f"{page}?paiement=ok",
             cancel_url=f"{page}?paiement=annule",
-            customer_email=user.email,
+            customer_email=payment.user.email if payment.user else "",
         )
     except gateway.PaymentGatewayError as exc:
         logger.warning("Création du checkout impossible (paiement %s) : %s", payment.pk, exc)
@@ -187,6 +180,35 @@ def start_tournament_ticket_checkout(tournament: Tournament, user) -> CheckoutSt
         ]
     )
     return CheckoutStart(payment=payment, checkout_url=session.url, created=True)
+
+
+def create_pending_payment(user, *, sale_type: str, amount_cents: int, **links) -> Payment:
+    """Enregistre un paiement « en attente » avec sa répartition figée."""
+    split = compute_split(amount_cents, sale_type)
+    return Payment.objects.create(
+        user=user,
+        sale_type=sale_type,
+        amount_cents=amount_cents,
+        currency=CURRENCY,
+        platform_amount_cents=split.platform,
+        venue_amount_cents=split.venue,
+        coach_amount_cents=split.coach,
+        **links,
+    )
+
+
+def start_tournament_ticket_checkout(tournament: Tournament, user) -> CheckoutStart:
+    """Achat d'un ticket à l'unité pour un tournoi : renvoie l'URL Stripe Checkout."""
+    payment, reused = _reserve_ticket_payment(tournament, user)
+    if reused:
+        return CheckoutStart(
+            payment=payment, checkout_url=payment.stripe_checkout_url, created=False
+        )
+    return open_checkout(
+        payment,
+        product_name=f"Ticket — {tournament.title}",
+        return_path=f"tournois/{tournament.slug}",
+    )
 
 
 # --- Webhook Stripe --------------------------------------------------------------
@@ -219,15 +241,16 @@ def _payment_id(session: dict[str, Any]) -> int | None:
 def _lock_session_payment(session: dict[str, Any]) -> Payment | None:
     """Verrouille le tournoi puis le paiement (même ordre que l'achat : pas d'interblocage)."""
     payment_id = _payment_id(session)
-    tournament_id = (
-        Payment.objects.filter(pk=payment_id).values_list("tournament_id", flat=True).first()
+    row = (
+        Payment.objects.filter(pk=payment_id).values_list("pk", "tournament_id").first()
         if payment_id
         else None
     )
-    if tournament_id is None:
+    if row is None:
         logger.warning("Session Stripe %s sans paiement ChessBar connu.", session.get("id"))
         return None
-    Tournament.objects.select_for_update().filter(pk=tournament_id).first()
+    if row[1] is not None:
+        Tournament.objects.select_for_update().filter(pk=row[1]).first()
     payment = Payment.objects.select_for_update().get(pk=payment_id)
     if payment.stripe_checkout_session_id and payment.stripe_checkout_session_id != session.get(
         "id"
@@ -278,22 +301,43 @@ def _fulfill(session: dict[str, Any]) -> None:
         _flag(payment, f"Encaissement reçu sur un paiement « {payment.get_status_display()} ».")
         return
 
+    fulfiller = _FULFILLERS.get(payment.sale_type)
+    if fulfiller:
+        try:
+            fulfiller(payment)
+        except FulfillmentRejected as exc:
+            _flag(payment, str(exc))
+            return
+    payment.status = Payment.Status.PAID
+    payment.save()
+    if payment.tournament_id:
+        _create_transfers(payment, payment.tournament)
+    payment_paid.send(sender=Payment, payment=payment)
+
+
+class FulfillmentRejected(Exception):
+    """L'achat ne peut plus être honoré (ex. inscription annulée) : à vérifier par un admin."""
+
+
+def _fulfill_tournament_ticket(payment: Payment) -> None:
     registration = (
         Registration.objects.select_for_update().filter(pk=payment.registration_id).first()
     )
     if registration is None or registration.status != Registration.Status.PENDING_PAYMENT:
-        _flag(payment, "L'inscription n'attend plus ce paiement (annulée ou supprimée).")
-        return
+        raise FulfillmentRejected("L'inscription n'attend plus ce paiement (annulée ou supprimée).")
     tournament = payment.tournament
     if tournament.status != Tournament.Status.PUBLISHED:
-        _flag(payment, f"Tournoi « {tournament.get_status_display()} » au moment du paiement.")
-        return
-
+        raise FulfillmentRejected(
+            f"Tournoi « {tournament.get_status_display()} » au moment du paiement."
+        )
     registration.status = Registration.Status.CONFIRMED
-    registration.save(update_fields=["status"])
-    payment.status = Payment.Status.PAID
-    payment.save()
-    _create_transfers(payment, tournament)
+    registration.payment_method = Registration.PaymentMethod.CARD
+    registration.save(update_fields=["status", "payment_method"])
+
+
+_FULFILLERS: dict[str, Callable[[Payment], None]] = {
+    SaleType.TOURNAMENT_TICKET: _fulfill_tournament_ticket,
+}
 
 
 def _on_session_closed(final_status: str) -> Callable[[dict[str, Any]], None]:
@@ -314,6 +358,16 @@ _HANDLERS: dict[str, Callable[[dict[str, Any]], None]] = {
     "checkout.session.async_payment_failed": _on_session_closed(Payment.Status.FAILED),
     "checkout.session.expired": _on_session_closed(Payment.Status.EXPIRED),
 }
+
+
+def flag_refund_after_unregister(registration) -> None:
+    payment = (
+        Payment.objects.select_for_update()
+        .filter(registration=registration, status=Payment.Status.PAID)
+        .first()
+    )
+    if payment:
+        _flag(payment, "Désinscription après paiement : remboursement à décider.")
 
 
 # --- Reversements Stripe Connect -------------------------------------------------

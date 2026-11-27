@@ -6,6 +6,7 @@ from django.db import transaction
 
 from .models import Game, Registration, Round, Tournament
 from .pairing import SwissPlayer, round_robin_schedule, swiss_pairings
+from .signals import registration_cancelled
 
 
 class TournamentError(Exception):
@@ -14,41 +15,62 @@ class TournamentError(Exception):
 
 # --- Inscription -------------------------------------------------------------
 @transaction.atomic
-def register_player(tournament: Tournament, player, *, via_payment: bool = False) -> Registration:
-    """Inscrit un joueur. Un tournoi payant n'est accessible que via le paiement
-    (`via_payment=True`), qui réserve la place en attendant la confirmation Stripe."""
+def register_player(
+    tournament: Tournament, player, *, payment_method: str = Registration.PaymentMethod.FREE
+) -> Registration:
+    """Inscrit un joueur.
+
+    - tournoi gratuit : `FREE`, confirmé tout de suite ;
+    - tournoi payant : `CARD` réserve la place en attendant Stripe ; `TICKET` et
+      `SUBSCRIPTION` confirment tout de suite (le ticket est débité par l'appelant).
+    """
     tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
-    if tournament.ticket_price_cents > 0 and not via_payment:
-        raise TournamentError("Ce tournoi est payant : réserve ta place via le paiement.")
+    is_free = tournament.ticket_price_cents == 0
+    if is_free and payment_method != Registration.PaymentMethod.FREE:
+        raise TournamentError("Ce tournoi est gratuit : inscris-toi directement.")
+    if not is_free and payment_method == Registration.PaymentMethod.FREE:
+        raise TournamentError("Ce tournoi est payant : choisis un moyen de paiement.")
     existing = Registration.objects.filter(tournament=tournament, player=player).first()
     if existing and existing.status != Registration.Status.CANCELLED:
         raise TournamentError("Tu es déjà inscrit à ce tournoi.")
     if not tournament.registration_open:
         raise TournamentError("Les inscriptions sont fermées ou le tournoi est complet.")
 
-    # Gratuit → confirmé directement ; payant → confirmé par le webhook Stripe (étape paiement)
+    # Carte → confirmé par le webhook Stripe ; sinon confirmé directement
     status = (
-        Registration.Status.CONFIRMED
-        if tournament.ticket_price_cents == 0
-        else Registration.Status.PENDING_PAYMENT
+        Registration.Status.PENDING_PAYMENT
+        if payment_method == Registration.PaymentMethod.CARD
+        else Registration.Status.CONFIRMED
     )
     if existing:
         existing.status = status
-        existing.save(update_fields=["status"])
+        existing.payment_method = payment_method
+        existing.save(update_fields=["status", "payment_method"])
         return existing
-    return Registration.objects.create(tournament=tournament, player=player, status=status)
+    return Registration.objects.create(
+        tournament=tournament, player=player, status=status, payment_method=payment_method
+    )
 
 
-def cancel_registration(tournament: Tournament, player) -> None:
+@transaction.atomic
+def cancel_registration(tournament: Tournament, player) -> Registration:
     if tournament.status != Tournament.Status.PUBLISHED:
         raise TournamentError("Impossible de se désinscrire : le tournoi a commencé.")
-    updated = (
-        Registration.objects.filter(tournament=tournament, player=player)
+    registration = (
+        Registration.objects.select_for_update()
+        .filter(tournament=tournament, player=player)
         .exclude(status=Registration.Status.CANCELLED)
-        .update(status=Registration.Status.CANCELLED)
+        .first()
     )
-    if not updated:
+    if registration is None:
         raise TournamentError("Tu n'es pas inscrit à ce tournoi.")
+    previous_status = registration.status
+    registration.status = Registration.Status.CANCELLED
+    registration.save(update_fields=["status"])
+    registration_cancelled.send(
+        sender=Registration, registration=registration, previous_status=previous_status
+    )
+    return registration
 
 
 # --- Déroulement ---------------------------------------------------------------

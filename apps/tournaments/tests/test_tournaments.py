@@ -52,7 +52,9 @@ class TournamentFlowTests(TestCase):
     def test_paid_tournament_waits_for_payment(self):
         t = self.make_tournament(ticket_price_cents=500)
         self.assertEqual(
-            register_player(t, self.players[0], via_payment=True).status,
+            register_player(
+                t, self.players[0], payment_method=Registration.PaymentMethod.CARD
+            ).status,
             Registration.Status.PENDING_PAYMENT,
         )
 
