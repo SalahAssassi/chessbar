@@ -42,6 +42,9 @@ class User(AbstractUser):
     # Stripe
     stripe_customer_id = models.CharField(max_length=64, blank=True)  # quand il paie
     stripe_account_id = models.CharField(max_length=64, blank=True)  # quand il reçoit (Connect)
+    stripe_payouts_enabled = models.BooleanField(
+        "reversements Stripe actifs", default=False, help_text="Mis à jour par Stripe (webhook)."
+    )
 
     # RGPD
     accepted_terms_at = models.DateTimeField(null=True, blank=True)
@@ -61,4 +64,4 @@ class User(AbstractUser):
 
     @property
     def can_receive_payouts(self) -> bool:
-        return bool(self.stripe_account_id)
+        return bool(self.stripe_account_id) and self.stripe_payouts_enabled

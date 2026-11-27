@@ -1,11 +1,29 @@
-"""Calcul de la répartition d'un paiement entre plateforme, bar et formateur."""
+"""Logique métier des paiements : répartition, ticket de tournoi, webhook, reversements."""
 
+import logging
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import ROUND_DOWN, Decimal
+from typing import Any
 
-from .models import RevenueSplitRule, SaleType
+from django.conf import settings
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from apps.tournaments.models import Registration, Tournament
+from apps.tournaments.services import TournamentError, register_player
+
+from . import gateway
+from .models import CURRENCY, Payment, RevenueSplitRule, SaleType, StripeEvent, Transfer
+
+logger = logging.getLogger(__name__)
+
+# Délai pendant lequel un paiement sans session Stripe est considéré « en cours de création »
+CHECKOUT_CREATION_GRACE = timedelta(minutes=1)
 
 
+# --- Répartition ---------------------------------------------------------------
 @dataclass(frozen=True)
 class Split:
     """Montants en centimes (comme Stripe). La somme est toujours égale au total."""
@@ -39,3 +57,384 @@ def compute_split(amount_cents: int, sale_type: str) -> Split:
     coach = _share(amount_cents, rule.coach_percent) if sale_type == SaleType.COURSE else 0
     platform = amount_cents - venue - coach
     return Split(total=amount_cents, platform=platform, venue=venue, coach=coach)
+
+
+# --- Achat d'un ticket de tournoi ------------------------------------------------
+class PaymentError(Exception):
+    """Erreur métier affichée telle quelle à l'utilisateur."""
+
+    status_code = 400
+
+
+class PaymentConflict(PaymentError):
+    status_code = 409
+
+
+class PaymentUnavailable(PaymentError):
+    status_code = 503
+
+
+@dataclass(frozen=True)
+class CheckoutStart:
+    payment: Payment
+    checkout_url: str
+    created: bool  # False : on renvoie le checkout déjà ouvert
+
+
+def _accepts_payment(tournament: Tournament) -> bool:
+    """Inscriptions encore ouvertes (hors calcul des places, déjà réservées par l'inscription)."""
+    deadline = tournament.registration_deadline or tournament.starts_at
+    return tournament.status == Tournament.Status.PUBLISHED and timezone.now() < deadline
+
+
+@transaction.atomic
+def _reserve_ticket_payment(tournament: Tournament, user) -> tuple[Payment, bool]:
+    """Réserve la place (inscription en attente de paiement) et prépare le paiement.
+
+    Renvoie (paiement, réutilisé). Le verrou sur le tournoi sérialise les achats
+    concurrents : la capacité ne peut pas être dépassée.
+    """
+    tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
+    if tournament.ticket_price_cents <= 0:
+        raise PaymentError("Ce tournoi est gratuit : inscris-toi directement, sans paiement.")
+
+    registration = Registration.objects.filter(tournament=tournament, player=user).first()
+    if registration and registration.status == Registration.Status.CONFIRMED:
+        raise PaymentError("Tu es déjà inscrit à ce tournoi.")
+
+    if registration and registration.status == Registration.Status.PENDING_PAYMENT:
+        if not _accepts_payment(tournament):
+            raise PaymentError("Les inscriptions à ce tournoi sont fermées.")
+        pending = (
+            Payment.objects.select_for_update()
+            .filter(registration=registration, status=Payment.Status.PENDING)
+            .first()
+        )
+        if pending:
+            now = timezone.now()
+            if pending.stripe_checkout_url and pending.checkout_expires_at:
+                if pending.checkout_expires_at > now:
+                    return pending, True
+            elif pending.created_at > now - CHECKOUT_CREATION_GRACE:
+                raise PaymentConflict("Un paiement est déjà en cours de création, réessaie.")
+            # Session expirée (ou jamais créée) : Stripe ne l'encaissera plus, on la remplace
+            pending.status = Payment.Status.EXPIRED
+            pending.save(update_fields=["status", "updated_at"])
+    else:
+        try:
+            registration = register_player(tournament, user, via_payment=True)
+        except TournamentError as exc:
+            raise PaymentError(str(exc)) from exc
+
+    amount = tournament.ticket_price_cents
+    split = compute_split(amount, SaleType.TOURNAMENT_TICKET)
+    payment = Payment.objects.create(
+        user=user,
+        sale_type=SaleType.TOURNAMENT_TICKET,
+        tournament=tournament,
+        registration=registration,
+        amount_cents=amount,
+        currency=CURRENCY,
+        platform_amount_cents=split.platform,
+        venue_amount_cents=split.venue,
+        coach_amount_cents=split.coach,
+    )
+    return payment, False
+
+
+def start_tournament_ticket_checkout(tournament: Tournament, user) -> CheckoutStart:
+    """Achat d'un ticket à l'unité pour un tournoi : renvoie l'URL Stripe Checkout."""
+    payment, reused = _reserve_ticket_payment(tournament, user)
+    if reused:
+        return CheckoutStart(
+            payment=payment, checkout_url=payment.stripe_checkout_url, created=False
+        )
+
+    page = f"{settings.FRONTEND_URL.rstrip('/')}/tournois/{tournament.slug}"
+    try:
+        # Appel externe hors transaction : on ne garde pas le verrou du tournoi pendant Stripe
+        session = gateway.create_checkout_session(
+            payment_id=payment.pk,
+            sale_type=payment.sale_type,
+            amount_cents=payment.amount_cents,
+            currency=payment.currency,
+            product_name=f"Ticket — {tournament.title}",
+            success_url=f"{page}?paiement=ok",
+            cancel_url=f"{page}?paiement=annule",
+            customer_email=user.email,
+        )
+    except gateway.PaymentGatewayError as exc:
+        logger.warning("Création du checkout impossible (paiement %s) : %s", payment.pk, exc)
+        with transaction.atomic():
+            updated = Payment.objects.filter(pk=payment.pk, status=Payment.Status.PENDING).update(
+                status=Payment.Status.FAILED, updated_at=timezone.now()
+            )
+            if updated:
+                _release_registration(payment)
+        raise PaymentUnavailable(
+            "Le paiement est momentanément indisponible. Réessaie dans quelques instants."
+        ) from exc
+
+    payment.stripe_checkout_session_id = session.id
+    payment.stripe_checkout_url = session.url
+    payment.checkout_expires_at = session.expires_at
+    payment.save(
+        update_fields=[
+            "stripe_checkout_session_id",
+            "stripe_checkout_url",
+            "checkout_expires_at",
+            "updated_at",
+        ]
+    )
+    return CheckoutStart(payment=payment, checkout_url=session.url, created=True)
+
+
+# --- Webhook Stripe --------------------------------------------------------------
+def process_stripe_event(event: dict[str, Any]) -> bool:
+    """Traite un événement (signature déjà vérifiée). Renvoie False s'il était déjà traité.
+
+    L'enregistrement de l'événement et ses effets sont dans la même transaction :
+    en cas d'erreur, tout est annulé et Stripe pourra renvoyer l'événement.
+    """
+    handler = _HANDLERS.get(event["type"])
+    with transaction.atomic():
+        try:
+            with transaction.atomic():
+                StripeEvent.objects.create(event_id=event["id"], type=event["type"])
+        except IntegrityError:
+            return False
+        if handler:
+            handler(event["data"]["object"])
+    return True
+
+
+def _payment_id(session: dict[str, Any]) -> int | None:
+    raw = (session.get("metadata") or {}).get("payment_id")
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _lock_session_payment(session: dict[str, Any]) -> Payment | None:
+    """Verrouille le tournoi puis le paiement (même ordre que l'achat : pas d'interblocage)."""
+    payment_id = _payment_id(session)
+    tournament_id = (
+        Payment.objects.filter(pk=payment_id).values_list("tournament_id", flat=True).first()
+        if payment_id
+        else None
+    )
+    if tournament_id is None:
+        logger.warning("Session Stripe %s sans paiement ChessBar connu.", session.get("id"))
+        return None
+    Tournament.objects.select_for_update().filter(pk=tournament_id).first()
+    payment = Payment.objects.select_for_update().get(pk=payment_id)
+    if payment.stripe_checkout_session_id and payment.stripe_checkout_session_id != session.get(
+        "id"
+    ):
+        _flag(payment, "Session Stripe différente de celle du paiement.")
+        return None
+    return payment
+
+
+def _flag(payment: Payment, reason: str) -> None:
+    """Paiement reçu mais non honoré automatiquement : un admin doit trancher."""
+    logger.error("Paiement %s à vérifier : %s", payment.pk, reason)
+    payment.status = Payment.Status.NEEDS_REVIEW
+    payment.review_reason = reason[:255]
+    payment.save()
+
+
+def _release_registration(payment: Payment) -> None:
+    """Libère la place réservée si l'inscription attendait encore ce paiement."""
+    if payment.registration_id:
+        Registration.objects.filter(
+            pk=payment.registration_id, status=Registration.Status.PENDING_PAYMENT
+        ).update(status=Registration.Status.CANCELLED)
+
+
+def _on_session_completed(session: dict[str, Any]) -> None:
+    # Moyen de paiement différé : on attend « async_payment_succeeded »
+    if session.get("payment_status") == "paid":
+        _fulfill(session)
+
+
+def _fulfill(session: dict[str, Any]) -> None:
+    payment = _lock_session_payment(session)
+    if payment is None or payment.status in {Payment.Status.PAID, Payment.Status.NEEDS_REVIEW}:
+        return  # inconnu ou déjà traité via un autre événement de la même session
+
+    payment.stripe_payment_intent_id = session.get("payment_intent") or ""
+    payment.paid_at = timezone.now()
+
+    # Rapprochement : Stripe doit avoir encaissé exactement ce qui était prévu
+    if session.get("amount_total") != payment.amount_cents:
+        _flag(payment, f"Montant encaissé {session.get('amount_total')} ≠ {payment.amount_cents}.")
+        return
+    if str(session.get("currency") or "").lower() != payment.currency:
+        _flag(payment, f"Devise encaissée « {session.get('currency')} » ≠ « {payment.currency} ».")
+        return
+    if payment.status != Payment.Status.PENDING:
+        _flag(payment, f"Encaissement reçu sur un paiement « {payment.get_status_display()} ».")
+        return
+
+    registration = (
+        Registration.objects.select_for_update().filter(pk=payment.registration_id).first()
+    )
+    if registration is None or registration.status != Registration.Status.PENDING_PAYMENT:
+        _flag(payment, "L'inscription n'attend plus ce paiement (annulée ou supprimée).")
+        return
+    tournament = payment.tournament
+    if tournament.status != Tournament.Status.PUBLISHED:
+        _flag(payment, f"Tournoi « {tournament.get_status_display()} » au moment du paiement.")
+        return
+
+    registration.status = Registration.Status.CONFIRMED
+    registration.save(update_fields=["status"])
+    payment.status = Payment.Status.PAID
+    payment.save()
+    _create_transfers(payment, tournament)
+
+
+def _on_session_closed(final_status: str) -> Callable[[dict[str, Any]], None]:
+    def handler(session: dict[str, Any]) -> None:
+        payment = _lock_session_payment(session)
+        if payment is None or payment.status != Payment.Status.PENDING:
+            return
+        payment.status = final_status
+        payment.save(update_fields=["status", "updated_at"])
+        _release_registration(payment)
+
+    return handler
+
+
+_HANDLERS: dict[str, Callable[[dict[str, Any]], None]] = {
+    "checkout.session.completed": _on_session_completed,
+    "checkout.session.async_payment_succeeded": _fulfill,
+    "checkout.session.async_payment_failed": _on_session_closed(Payment.Status.FAILED),
+    "checkout.session.expired": _on_session_closed(Payment.Status.EXPIRED),
+}
+
+
+# --- Reversements Stripe Connect -------------------------------------------------
+def _create_transfers(payment: Payment, tournament: Tournament) -> None:
+    """Crée le reversement du bar ; la part plateforme reste sur le compte de la plateforme."""
+    if payment.venue_amount_cents <= 0:
+        return
+    recipient = tournament.venue.owner
+    transfer = Transfer.objects.create(
+        payment=payment,
+        beneficiary=Transfer.Beneficiary.VENUE,
+        recipient=recipient,
+        amount_cents=payment.venue_amount_cents,
+        currency=payment.currency,
+        status=(
+            Transfer.Status.PENDING
+            if recipient.can_receive_payouts
+            else Transfer.Status.AWAITING_ONBOARDING
+        ),
+    )
+    if transfer.status == Transfer.Status.PENDING:
+        transaction.on_commit(lambda: execute_transfer(transfer.pk))
+
+
+def execute_transfer(transfer_id: int) -> Transfer:
+    """Envoie un reversement à Stripe. Sans effet s'il est déjà envoyé (idempotent)."""
+    with transaction.atomic():
+        transfer = (
+            Transfer.objects.select_for_update()
+            .select_related("payment", "recipient")
+            .get(pk=transfer_id)
+        )
+        if transfer.status == Transfer.Status.SENT:
+            return transfer
+        if not transfer.recipient.can_receive_payouts:
+            transfer.status = Transfer.Status.AWAITING_ONBOARDING
+            transfer.save(update_fields=["status", "updated_at"])
+            return transfer
+        try:
+            charge_id = gateway.get_charge_id(transfer.payment.stripe_payment_intent_id)
+            transfer.stripe_transfer_id = gateway.create_transfer(
+                transfer_id=transfer.pk,
+                payment_id=transfer.payment_id,
+                amount_cents=transfer.amount_cents,
+                currency=transfer.currency,
+                destination=transfer.recipient.stripe_account_id,
+                source_transaction=charge_id,
+            )
+        except gateway.PaymentGatewayError as exc:
+            logger.warning("Reversement %s en échec : %s", transfer.pk, exc)
+            transfer.status = Transfer.Status.FAILED
+            transfer.failure_message = str(exc)[:255]
+            transfer.save(update_fields=["status", "failure_message", "updated_at"])
+            return transfer
+        transfer.status = Transfer.Status.SENT
+        transfer.failure_message = ""
+        transfer.sent_at = timezone.now()
+        transfer.save()
+        return transfer
+
+
+def retry_transfers(transfers) -> int:
+    """Relance les reversements en attente ou en échec. Renvoie le nombre envoyés."""
+    retriable = {
+        Transfer.Status.AWAITING_ONBOARDING,
+        Transfer.Status.FAILED,
+        Transfer.Status.PENDING,
+    }
+    sent = 0
+    for pk in transfers.filter(status__in=retriable).values_list("pk", flat=True):
+        if execute_transfer(pk).status == Transfer.Status.SENT:
+            sent += 1
+    return sent
+
+
+# --- Onboarding Stripe Connect -----------------------------------------------------
+PAYOUT_ROLES = {"venue_owner", "coach"}
+
+
+def start_connect_onboarding(user) -> str:
+    """Crée (une seule fois) le compte Connect Express et renvoie le lien d'onboarding."""
+    if user.role not in PAYOUT_ROLES:
+        raise PaymentError(
+            "Seuls les bars partenaires et les formateurs reçoivent des reversements."
+        )
+    try:
+        if not user.stripe_account_id:
+            user.stripe_account_id = gateway.create_express_account(
+                user_id=user.pk, email=user.email
+            )
+            user.save(update_fields=["stripe_account_id"])
+        base = f"{settings.FRONTEND_URL.rstrip('/')}/espace/paiements"
+        return gateway.create_onboarding_link(
+            account_id=user.stripe_account_id,
+            refresh_url=f"{base}?onboarding=relancer",
+            return_url=f"{base}?onboarding=termine",
+        )
+    except gateway.PaymentGatewayError as exc:
+        logger.warning("Onboarding Connect impossible (utilisateur %s) : %s", user.pk, exc)
+        raise PaymentUnavailable(
+            "Stripe est momentanément indisponible. Réessaie dans quelques instants."
+        ) from exc
+
+
+def _on_account_updated(account: dict[str, Any]) -> None:
+    from apps.accounts.models import User
+
+    user = User.objects.select_for_update().filter(stripe_account_id=account.get("id")).first()
+    if user is None:
+        logger.warning("Compte Connect %s inconnu.", account.get("id"))
+        return
+    enabled = gateway.payouts_enabled(account)
+    if user.stripe_payouts_enabled != enabled:
+        user.stripe_payouts_enabled = enabled
+        user.save(update_fields=["stripe_payouts_enabled"])
+    if enabled:
+        waiting = Transfer.objects.filter(
+            recipient=user, status=Transfer.Status.AWAITING_ONBOARDING
+        )
+        pks = list(waiting.values_list("pk", flat=True))
+        transaction.on_commit(lambda: retry_transfers(Transfer.objects.filter(pk__in=pks)))
+
+
+_HANDLERS["account.updated"] = _on_account_updated

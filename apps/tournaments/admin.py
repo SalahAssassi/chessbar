@@ -19,7 +19,7 @@ class TournamentAdmin(admin.ModelAdmin):
         "format",
         "max_players",
         "spots_left",
-        "ticket_price",
+        "ticket_price_cents",
         "status",
     )
     list_filter = ("status", "format", "venue__city", "venue")

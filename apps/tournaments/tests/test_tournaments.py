@@ -1,5 +1,4 @@
 from datetime import timedelta
-from decimal import Decimal
 
 from django.test import TestCase
 from django.utils import timezone
@@ -39,7 +38,7 @@ class TournamentFlowTests(TestCase):
             "title": "Blitz du mardi",
             "starts_at": timezone.now() + timedelta(days=2),
             "max_players": 4,
-            "ticket_price": Decimal("0"),
+            "ticket_price_cents": 0,
             "status": Tournament.Status.PUBLISHED,
         }
         data.update(kw)
@@ -51,10 +50,20 @@ class TournamentFlowTests(TestCase):
         self.assertEqual(register_player(t, self.players[0]).status, Registration.Status.CONFIRMED)
 
     def test_paid_tournament_waits_for_payment(self):
-        t = self.make_tournament(ticket_price=Decimal("5"))
+        t = self.make_tournament(ticket_price_cents=500)
         self.assertEqual(
-            register_player(t, self.players[0]).status, Registration.Status.PENDING_PAYMENT
+            register_player(t, self.players[0], via_payment=True).status,
+            Registration.Status.PENDING_PAYMENT,
         )
+
+    def test_paid_tournament_cannot_be_joined_without_payment(self):
+        t = self.make_tournament(ticket_price_cents=500)
+        with self.assertRaises(TournamentError):
+            register_player(t, self.players[0])
+        self.client.force_authenticate(self.players[1])
+        res = self.client.post(f"/api/v1/tournaments/{t.slug}/register/")
+        self.assertEqual(res.status_code, 400)
+        self.assertFalse(t.registrations.exists())
 
     def test_full_and_duplicate(self):
         t = self.make_tournament(max_players=1)

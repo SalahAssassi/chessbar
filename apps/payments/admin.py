@@ -1,7 +1,7 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 
-from .models import RevenueSplitRule, SaleType
-from .services import compute_split
+from .models import Payment, RevenueSplitRule, SaleType, StripeEvent, Transfer
+from .services import compute_split, retry_transfers
 
 
 @admin.register(RevenueSplitRule)
@@ -42,3 +42,67 @@ class RevenueSplitRuleAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         # Sans règle, aucun paiement ne peut être réparti : on interdit la suppression
         return False
+
+
+class ReadOnlyAdmin(admin.ModelAdmin):
+    """Les écritures viennent de Stripe : l'admin consulte, il ne modifie pas à la main."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class TransferInline(admin.TabularInline):
+    model = Transfer
+    extra = 0
+    can_delete = False
+    fields = ("beneficiary", "recipient", "amount_cents", "status", "stripe_transfer_id", "sent_at")
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Payment)
+class PaymentAdmin(ReadOnlyAdmin):
+    list_display = ("id", "user", "sale_type", "tournament", "euros", "status", "created_at")
+    list_filter = ("status", "sale_type", "created_at")
+    search_fields = ("user__email", "stripe_checkout_session_id", "stripe_payment_intent_id")
+    date_hierarchy = "created_at"
+    inlines = [TransferInline]
+
+    @admin.display(description="montant", ordering="amount_cents")
+    def euros(self, obj):
+        return f"{obj.amount_cents / 100:.2f} €"
+
+
+@admin.register(Transfer)
+class TransferAdmin(ReadOnlyAdmin):
+    list_display = ("id", "payment", "beneficiary", "recipient", "amount_cents", "status")
+    list_filter = ("status", "beneficiary")
+    search_fields = ("recipient__email", "stripe_transfer_id")
+    actions = ["retry"]
+
+    @admin.action(description="Relancer les reversements sélectionnés")
+    def retry(self, request, queryset):
+        sent = retry_transfers(queryset)
+        messages.info(request, f"{sent} reversement(s) envoyé(s).")
+
+    def has_change_permission(self, request, obj=None):
+        # nécessaire pour que l'action soit proposée ; les champs restent en lecture seule
+        return request.user.is_superuser
+
+    def get_readonly_fields(self, request, obj=None):
+        return [f.name for f in self.model._meta.fields]
+
+
+@admin.register(StripeEvent)
+class StripeEventAdmin(ReadOnlyAdmin):
+    list_display = ("event_id", "type", "received_at")
+    list_filter = ("type",)
+    search_fields = ("event_id",)

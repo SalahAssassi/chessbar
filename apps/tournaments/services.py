@@ -14,8 +14,12 @@ class TournamentError(Exception):
 
 # --- Inscription -------------------------------------------------------------
 @transaction.atomic
-def register_player(tournament: Tournament, player) -> Registration:
+def register_player(tournament: Tournament, player, *, via_payment: bool = False) -> Registration:
+    """Inscrit un joueur. Un tournoi payant n'est accessible que via le paiement
+    (`via_payment=True`), qui réserve la place en attendant la confirmation Stripe."""
     tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
+    if tournament.ticket_price_cents > 0 and not via_payment:
+        raise TournamentError("Ce tournoi est payant : réserve ta place via le paiement.")
     existing = Registration.objects.filter(tournament=tournament, player=player).first()
     if existing and existing.status != Registration.Status.CANCELLED:
         raise TournamentError("Tu es déjà inscrit à ce tournoi.")
@@ -25,7 +29,7 @@ def register_player(tournament: Tournament, player) -> Registration:
     # Gratuit → confirmé directement ; payant → confirmé par le webhook Stripe (étape paiement)
     status = (
         Registration.Status.CONFIRMED
-        if tournament.ticket_price == 0
+        if tournament.ticket_price_cents == 0
         else Registration.Status.PENDING_PAYMENT
     )
     if existing:

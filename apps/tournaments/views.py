@@ -1,10 +1,13 @@
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from apps.accounts.models import User
+from apps.payments import services as payment_services
+from apps.payments.serializers import CheckoutResponseSerializer
 
 from . import services
 from .models import Game, Tournament
@@ -76,6 +79,21 @@ class TournamentViewSet(viewsets.ModelViewSet):
             request.user,
             ok_status=status.HTTP_201_CREATED,
             payload=lambda r: {"status": r.status},
+        )
+
+    @extend_schema(request=None, responses={201: CheckoutResponseSerializer})
+    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
+    def checkout(self, request, slug=None):
+        """Tournoi payant : réserve la place et renvoie l'URL Stripe Checkout."""
+        try:
+            start = payment_services.start_tournament_ticket_checkout(
+                self.get_object(), request.user
+            )
+        except payment_services.PaymentError as exc:
+            return Response({"detail": str(exc)}, status=exc.status_code)
+        return Response(
+            {"payment_id": start.payment.pk, "checkout_url": start.checkout_url},
+            status=status.HTTP_201_CREATED if start.created else status.HTTP_200_OK,
         )
 
     @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])

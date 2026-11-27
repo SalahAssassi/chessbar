@@ -36,7 +36,7 @@ class TournamentSerializer(serializers.ModelSerializer):
             "max_players",
             "spots_left",
             "registration_open",
-            "ticket_price",
+            "ticket_price_cents",
             "time_control",
             "format",
             "swiss_rounds",

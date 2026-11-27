@@ -1,5 +1,3 @@
-from decimal import Decimal
-
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -40,8 +38,8 @@ class Tournament(models.Model):
     starts_at = models.DateTimeField("début")
     registration_deadline = models.DateTimeField("fin des inscriptions", null=True, blank=True)
     max_players = models.PositiveIntegerField("places", default=16)
-    ticket_price = models.DecimalField(
-        "prix du ticket (€)", max_digits=7, decimal_places=2, default=Decimal("5.00")
+    ticket_price_cents = models.PositiveIntegerField(
+        "prix du ticket (centimes)", default=500, help_text="500 = 5,00 €"
     )
     time_control = models.CharField(
         "cadence", max_length=20, default="5+3", help_text="minutes + incrément, ex. 5+3"
