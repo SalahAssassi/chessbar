@@ -5,6 +5,7 @@ pour que le front puisse les afficher sous chaque champ du formulaire.
 """
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.http import Http404
 from rest_framework import exceptions
 from rest_framework.views import exception_handler
 
@@ -19,6 +20,9 @@ def _first_message(errors) -> str:
 
 
 def api_exception_handler(exc, context):
+    # Le message de get_object_or_404 (« No X matches the given query. ») n'est pas traduit
+    if isinstance(exc, Http404):
+        exc = exceptions.NotFound("Élément introuvable.")
     if isinstance(exc, DjangoValidationError):
         exc = exceptions.ValidationError(
             exc.message_dict if hasattr(exc, "error_dict") else exc.messages

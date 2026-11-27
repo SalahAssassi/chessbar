@@ -132,3 +132,10 @@ class MeTests(TestCase):
         self.assertFalse(self.user.has_usable_password())
         login = APIClient().post(TOKEN, {"email": "bob@x.fr", "password": STRONG}, format="json")
         self.assertEqual(login.status_code, 401)
+
+
+class ErrorFormatTests(TestCase):
+    def test_not_found_is_in_french(self):
+        res = APIClient().get("/api/v1/tournaments/inexistant/")
+        self.assertEqual(res.status_code, 404)
+        self.assertEqual(res.data, {"detail": "Élément introuvable."})

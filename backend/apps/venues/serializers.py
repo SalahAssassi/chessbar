@@ -121,6 +121,7 @@ class VenueMapSerializer(serializers.ModelSerializer):
     class Meta:
         model = Venue
         fields = [
+            "id",
             "slug",
             "name",
             "city",

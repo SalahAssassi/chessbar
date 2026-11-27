@@ -142,3 +142,68 @@ export type SubscriptionStatus = {
   used_this_month: number;
   remaining_this_month: number;
 };
+
+export type RegistrationWithTournament = MyRegistration & { tournament: Tournament };
+
+export type Summary = {
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  win_rate: number;
+};
+
+export type PlayerStats = {
+  name: string;
+  public_id: string;
+  rating: number;
+  peak_rating: number;
+  overall: Summary;
+  as_white: Summary;
+  as_black: Summary;
+  tournaments: number;
+  strongest_win: { name: string; rating: number } | null;
+  most_frequent_opponent: { name: string; games: number } | null;
+  history: { played_at: string; rating: number }[];
+};
+
+export type Badge = { code: string; name: string; description: string; icon: string };
+export type UserBadge = {
+  badge: Badge;
+  venue: string | null;
+  season: string | null;
+  awarded_at: string;
+};
+
+export type PlayerCard = {
+  public_id: string;
+  name: string;
+  rating: number;
+  profile_url: string;
+  badges: UserBadge[];
+};
+
+export type ReferralSummary = {
+  code: string;
+  link: string;
+  referrals: number;
+  rewarded: number;
+  total_reward_cents: number;
+  reward_cents: number;
+};
+
+export type Season = { id: number; name: string; starts_on: string; ends_on: string };
+export type LeaderboardRow = {
+  rank: number;
+  public_id: string;
+  name: string;
+  rating: number;
+  games: number;
+};
+export type TicketPack = {
+  id: number;
+  name: string;
+  tickets: number;
+  price_cents: number;
+  unit_price_cents: number;
+};

@@ -133,7 +133,20 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": True,
 }
-SPECTACULAR_SETTINGS = {"TITLE": "ChessBar API", "VERSION": "0.1.0"}
+SPECTACULAR_SETTINGS = {
+    "TITLE": "ChessBar API",
+    "VERSION": "0.1.0",
+    # Plusieurs modèles ont un champ « status » : un nom explicite par énumération
+    "ENUM_NAME_OVERRIDES": {
+        "TournamentStatusEnum": "apps.tournaments.models.Tournament.Status",
+        "RegistrationStatusEnum": "apps.tournaments.models.Registration.Status",
+        "VenueStatusEnum": "apps.venues.models.Venue.Status",
+        "VenueInvoiceStatusEnum": "apps.venues.models.VenueInvoice.Status",
+        "PaymentStatusEnum": "apps.payments.models.Payment.Status",
+        "CourseStatusEnum": "apps.academy.models.Course.Status",
+        "OrganizerApplicationStatusEnum": "apps.accounts.models.OrganizerApplication.Status",
+    },
+}
 
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])
 

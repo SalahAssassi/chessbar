@@ -110,3 +110,12 @@ class MyRegistrationSerializer(serializers.ModelSerializer):
         model = Registration
         fields = ["status", "payment_method", "created_at"]
         read_only_fields = fields
+
+
+class RegistrationWithTournamentSerializer(serializers.ModelSerializer):
+    tournament = TournamentSerializer(read_only=True)
+
+    class Meta:
+        model = Registration
+        fields = ["status", "payment_method", "created_at", "tournament"]
+        read_only_fields = fields

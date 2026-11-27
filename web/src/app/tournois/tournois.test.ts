@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { isStripeUrl as isStripeCheckout } from "@/lib/stripe";
 import type { Tournament } from "@/lib/types";
 
-import { isStripeCheckout } from "./[slug]/booking";
 import { groupByDay } from "./tournament-list";
 
 const t = (slug: string, starts_at: string) => ({ slug, starts_at }) as Tournament;
@@ -21,11 +21,12 @@ describe("groupByDay", () => {
   });
 });
 
-describe("isStripeCheckout", () => {
-  it("n'accepte que Stripe Checkout en HTTPS", () => {
+describe("isStripeUrl", () => {
+  it("n'accepte que les pages Stripe en HTTPS", () => {
     expect(isStripeCheckout("https://checkout.stripe.com/c/pay/cs_test_1")).toBe(true);
     expect(isStripeCheckout("http://checkout.stripe.com/c/pay")).toBe(false);
     expect(isStripeCheckout("https://checkout.stripe.com.evil.example/x")).toBe(false);
     expect(isStripeCheckout("javascript:alert(1)")).toBe(false);
+    expect(isStripeCheckout("https://connect.stripe.com/setup/e/acct_1/x")).toBe(true);
   });
 });

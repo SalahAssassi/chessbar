@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/hooks/use-me";
 import { api, ApiError } from "@/lib/api";
 import { plural } from "@/lib/format";
+import { goToStripe } from "@/lib/stripe";
 import type {
   MyRegistration,
   PaymentMethod,
@@ -35,16 +36,6 @@ const STATUS_MESSAGES: Partial<Record<Tournament["status"], string>> = {
   cancelled: "Ce tournoi a été annulé.",
   draft: "Ce tournoi n'est pas encore ouvert aux inscriptions.",
 };
-
-/** Seule une redirection vers Stripe Checkout est acceptée. */
-export function isStripeCheckout(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:" && parsed.hostname === "checkout.stripe.com";
-  } catch {
-    return false;
-  }
-}
 
 function useRegistration(slug: string, enabled: boolean, waitingPayment: boolean) {
   return useQuery({
@@ -103,9 +94,7 @@ export function Booking({ tournament }: { tournament: Tournament }) {
       const base = `tournaments/${tournament.slug}`;
       if (kind === "card") {
         const res = await api<{ checkout_url: string }>(`${base}/checkout`, { method: "POST" });
-        if (!isStripeCheckout(res.checkout_url))
-          throw new ApiError(0, "Lien de paiement invalide.");
-        window.location.assign(res.checkout_url);
+        goToStripe(res.checkout_url);
         return "redirect";
       }
       const path = {

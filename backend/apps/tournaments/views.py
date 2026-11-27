@@ -18,6 +18,7 @@ from . import services
 from .models import Game, Registration, Tournament
 from .serializers import (
     MyRegistrationSerializer,
+    RegistrationWithTournamentSerializer,
     ResultSerializer,
     RoundSerializer,
     TournamentSerializer,
@@ -156,6 +157,46 @@ class TournamentViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
     def unregister(self, request, slug=None):
         return self._run(services.cancel_registration, self.get_object(), request.user)
+
+    # --- Espaces personnels ---------------------------------------------------
+    @extend_schema(responses={200: RegistrationWithTournamentSerializer(many=True)})
+    @action(
+        detail=False,
+        methods=["get"],
+        permission_classes=[permissions.IsAuthenticated],
+        filterset_fields=[],
+    )
+    def registrations(self, request):
+        """Mes inscriptions (hors annulées), les plus récentes d'abord."""
+        qs = (
+            Registration.objects.filter(player=request.user)
+            .exclude(status=Registration.Status.CANCELLED)
+            .select_related("tournament__venue")
+            .order_by("-tournament__starts_at")
+        )
+        page = self.paginate_queryset(qs)
+        data = RegistrationWithTournamentSerializer(
+            page, many=True, context=self.get_serializer_context()
+        ).data
+        return self.get_paginated_response(data)
+
+    @extend_schema(responses={200: TournamentSerializer(many=True)})
+    @action(
+        detail=False,
+        methods=["get"],
+        permission_classes=[permissions.IsAuthenticated],
+        filterset_fields=[],
+    )
+    def organized(self, request):
+        """Organisateur : mes tournois, tous statuts, les plus récents d'abord."""
+        qs = (
+            Tournament.objects.filter(organizer=request.user)
+            .select_related("venue")
+            .order_by("-starts_at")
+        )
+        page = self.paginate_queryset(qs)
+        data = self.get_serializer(page, many=True).data
+        return self.get_paginated_response(data)
 
     # --- Public ---------------------------------------------------------------
     @action(detail=True, methods=["get"], permission_classes=[permissions.AllowAny])

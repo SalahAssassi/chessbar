@@ -79,6 +79,19 @@ class VenueViewSet(viewsets.ModelViewSet):
             raise PermissionDenied("Ce bar ne t'appartient pas.")
         return venue
 
+    @extend_schema(responses={200: VenueSerializer(many=True)})
+    @action(
+        detail=False,
+        methods=["get"],
+        permission_classes=[permissions.IsAuthenticated],
+        pagination_class=None,
+        filterset_fields=[],
+    )
+    def mine(self, request):
+        """Bar partenaire : mes fiches, tous statuts (y compris en attente de validation)."""
+        venues = Venue.objects.filter(owner=request.user).prefetch_related("photos")
+        return Response(self.get_serializer(venues, many=True).data)
+
     @extend_schema(
         parameters=[VenueMapQuerySerializer], responses={200: VenueMapSerializer(many=True)}
     )

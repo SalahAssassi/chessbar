@@ -211,3 +211,53 @@ class MyRegistrationTests(TestCase):
         self.assertEqual((data["status"], data["payment_method"]), ("confirmed", "free"))
         self.client.post(f"/api/v1/tournaments/{self.tournament.slug}/unregister/")
         self.assertEqual(self.client.get(self.url).status_code, 404)
+
+
+class PersonalListsTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("bar@test.fr", "x", role=User.Role.VENUE_OWNER)
+        self.venue = Venue.objects.create(
+            owner=self.owner,
+            name="Le Fou",
+            address="x",
+            city="Paris",
+            postal_code="75011",
+            status=Venue.Status.PENDING,
+        )
+        self.organizer = User.objects.create_user("orga@test.fr", "x", role=User.Role.ORGANIZER)
+        self.player = User.objects.create_user("joueur@test.fr", "x")
+        self.tournament = Tournament.objects.create(
+            venue=self.venue,
+            organizer=self.organizer,
+            title="Blitz",
+            ticket_price_cents=0,
+            starts_at=timezone.now() + timedelta(days=2),
+            status=Tournament.Status.DRAFT,
+        )
+        self.client = APIClient()
+
+    def test_my_registrations(self):
+        from apps.tournaments.models import Registration
+
+        Registration.objects.create(
+            tournament=self.tournament, player=self.player, status=Registration.Status.CONFIRMED
+        )
+        other = User.objects.create_user("autre@test.fr", "x")
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.get(f"{TOURNAMENTS}registrations/").data["count"], 0)
+        self.client.force_authenticate(self.player)
+        data = self.client.get(f"{TOURNAMENTS}registrations/").data
+        self.assertEqual(data["results"][0]["tournament"]["slug"], self.tournament.slug)
+
+    def test_organized_includes_drafts(self):
+        self.client.force_authenticate(self.organizer)
+        data = self.client.get(f"{TOURNAMENTS}organized/").data
+        self.assertEqual([t["status"] for t in data["results"]], ["draft"])
+        self.client.force_authenticate(self.player)
+        self.assertEqual(self.client.get(f"{TOURNAMENTS}organized/").data["count"], 0)
+
+    def test_my_venues_include_pending(self):
+        self.client.force_authenticate(self.owner)
+        data = self.client.get("/api/v1/venues/mine/").data
+        self.assertEqual([(v["slug"], v["status"]) for v in data], [(self.venue.slug, "pending")])
+        self.assertEqual(APIClient().get("/api/v1/venues/mine/").status_code, 401)
