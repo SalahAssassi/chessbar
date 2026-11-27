@@ -221,3 +221,28 @@ def standings(tournament: Tournament) -> list[dict]:
     for rank, row in enumerate(rows, start=1):
         row["rank"] = rank
     return rows
+
+
+# --- Validation par le bar -------------------------------------------------------------
+def venue_approves(user, venue) -> bool:
+    """Le bar valide d'office les tournois qu'il organise lui-même (ou l'admin)."""
+    return bool(venue) and (user.is_staff or venue.owner_id == user.id)
+
+
+def approve_by_venue(tournament: Tournament, user) -> Tournament:
+    if not venue_approves(user, tournament.venue):
+        raise TournamentError("Seul le bar qui accueille le tournoi peut le valider.")
+    tournament.venue_approved = True
+    tournament.save(update_fields=["venue_approved", "updated_at"])
+    return tournament
+
+
+def reject_by_venue(tournament: Tournament, user) -> Tournament:
+    if not venue_approves(user, tournament.venue):
+        raise TournamentError("Seul le bar qui accueille le tournoi peut le refuser.")
+    if tournament.status not in {Tournament.Status.DRAFT, Tournament.Status.PUBLISHED}:
+        raise TournamentError("Ce tournoi a déjà commencé.")
+    tournament.venue_approved = False
+    tournament.status = Tournament.Status.CANCELLED
+    tournament.save(update_fields=["venue_approved", "status", "updated_at"])
+    return tournament

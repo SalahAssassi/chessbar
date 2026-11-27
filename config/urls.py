@@ -4,6 +4,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.accounts.admin_views import dashboard_view, otp_view
 from apps.accounts.views import ThrottledTokenObtainView, ThrottledTokenRefreshView
+from apps.venues.widget import venue_calendar
 
 api_v1 = [
     path("auth/token/", ThrottledTokenObtainView.as_view(), name="token_obtain"),
@@ -24,6 +25,7 @@ urlpatterns = [
     path("admin/dashboard/", dashboard_view, name="admin-dashboard"),
     path("admin/", admin.site.urls),
     path("api/v1/", include(api_v1)),
+    path("widget/bars/<slug:slug>/", venue_calendar, name="venue-widget"),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
 ]

@@ -1,7 +1,7 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from .models import AdminOTPDevice, AuditLog, User
+from .models import AdminOTPDevice, AuditLog, OrganizerApplication, User
 
 
 @admin.register(User)
@@ -51,3 +51,38 @@ class AdminOTPDeviceAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return request.user.is_superuser
+
+
+@admin.register(OrganizerApplication)
+class OrganizerApplicationAdmin(admin.ModelAdmin):
+    list_display = ("user", "kind", "legal_status", "city", "siret", "status", "created_at")
+    list_filter = ("status", "kind", "legal_status")
+    search_fields = ("user__email", "company_name", "siret", "city")
+    readonly_fields = [f.name for f in OrganizerApplication._meta.fields]
+    actions = ["approve", "reject"]
+
+    def _review(self, request, queryset, approved: bool):
+        from .audit import audit
+        from .services import review_application
+
+        for application in queryset.filter(status=OrganizerApplication.Status.PENDING):
+            review_application(application, approved=approved, reviewer=request.user)
+            audit(
+                AuditLog.Action.APPLICATION_REVIEWED,
+                actor=request.user,
+                target=str(application.user),
+                request=request,
+                approved=approved,
+            )
+        messages.success(request, "Candidatures traitées.")
+
+    @admin.action(description="Accepter (le candidat devient organisateur)")
+    def approve(self, request, queryset):
+        self._review(request, queryset, True)
+
+    @admin.action(description="Refuser")
+    def reject(self, request, queryset):
+        self._review(request, queryset, False)
+
+    def has_add_permission(self, request):
+        return False

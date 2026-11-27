@@ -14,6 +14,7 @@ from .models import AuditLog
 from .serializers import (
     AccountDeleteSerializer,
     MeSerializer,
+    OrganizerApplicationSerializer,
     PasswordChangeSerializer,
     RegisterSerializer,
 )
@@ -111,3 +112,28 @@ class PlatformStatsView(APIView):
     @extend_schema(responses={200: dict})
     def get(self, request):
         return Response(dashboard.platform_stats())
+
+
+class OrganizerApplicationView(APIView):
+    """Candidature franchise / ambassadeur (devenir organisateur de tournois)."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(responses={200: OrganizerApplicationSerializer(many=True)})
+    def get(self, request):
+        applications = request.user.organizer_applications.all()
+        return Response(OrganizerApplicationSerializer(applications, many=True).data)
+
+    @extend_schema(
+        request=OrganizerApplicationSerializer, responses={201: OrganizerApplicationSerializer}
+    )
+    def post(self, request):
+        serializer = OrganizerApplicationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            application = services.apply_as_organizer(request.user, **serializer.validated_data)
+        except services.AccountError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            OrganizerApplicationSerializer(application).data, status=status.HTTP_201_CREATED
+        )

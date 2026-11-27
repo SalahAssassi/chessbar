@@ -1,7 +1,7 @@
 from django.contrib.auth import password_validation
 from rest_framework import serializers
 
-from .models import User
+from .models import OrganizerApplication, User
 from .services import SELF_SERVICE_ROLES
 
 AVATAR_MAX_BYTES = 2 * 1024 * 1024
@@ -87,3 +87,35 @@ class AccountDeleteSerializer(serializers.Serializer):
         if not self.context["request"].user.check_password(value):
             raise serializers.ValidationError("Mot de passe incorrect.")
         return value
+
+
+class OrganizerApplicationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OrganizerApplication
+        fields = [
+            "id",
+            "kind",
+            "legal_status",
+            "company_name",
+            "siret",
+            "city",
+            "motivation",
+            "status",
+            "created_at",
+        ]
+        read_only_fields = ["id", "status", "created_at"]
+
+    def validate_siret(self, value):
+        value = value.replace(" ", "")
+        if value and (not value.isdigit() or len(value) not in (9, 14)):
+            raise serializers.ValidationError("SIREN (9 chiffres) ou SIRET (14 chiffres) attendu.")
+        return value
+
+    def validate(self, attrs):
+        if attrs.get(
+            "legal_status"
+        ) != OrganizerApplication.LegalStatus.INDIVIDUAL and not attrs.get("siret"):
+            raise serializers.ValidationError(
+                {"siret": "Le SIRET / SIREN est obligatoire pour une structure."}
+            )
+        return attrs

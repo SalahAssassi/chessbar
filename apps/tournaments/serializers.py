@@ -3,6 +3,7 @@ from rest_framework import serializers
 from apps.venues.models import Venue
 
 from .models import Game, Round, Tournament
+from .services import venue_approves
 
 
 class VenueMiniSerializer(serializers.ModelSerializer):
@@ -41,8 +42,36 @@ class TournamentSerializer(serializers.ModelSerializer):
             "format",
             "swiss_rounds",
             "status",
+            "venue_approved",
         ]
-        read_only_fields = ["slug"]
+        read_only_fields = ["slug", "venue_approved"]
+
+    # Les autres statuts passent par les actions (lancer, annuler) ou la fin du tournoi
+    EDITABLE_STATUSES = {Tournament.Status.DRAFT, Tournament.Status.PUBLISHED}
+
+    def validate(self, attrs):
+        instance = self.instance
+        status = attrs.get("status")
+        if status and status != getattr(instance, "status", None):
+            if status not in self.EDITABLE_STATUSES:
+                raise serializers.ValidationError(
+                    {"status": "Statut modifiable : brouillon ou inscriptions ouvertes."}
+                )
+            if instance and instance.status not in self.EDITABLE_STATUSES:
+                raise serializers.ValidationError(
+                    {"status": "Ce tournoi a commencé, est terminé ou annulé."}
+                )
+        venue = attrs.get("venue", getattr(instance, "venue", None))
+        approved = venue_approves(self.context["request"].user, venue) or (
+            instance is not None and instance.venue_id == venue.pk and instance.venue_approved
+        )
+        attrs["venue_approved"] = approved
+        final_status = status or getattr(instance, "status", Tournament.Status.DRAFT)
+        if final_status == Tournament.Status.PUBLISHED and not approved:
+            raise serializers.ValidationError(
+                {"status": "Le bar doit d'abord valider ce tournoi avant sa publication."}
+            )
+        return attrs
 
 
 class GameSerializer(serializers.ModelSerializer):

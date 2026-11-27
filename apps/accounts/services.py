@@ -77,3 +77,33 @@ def delete_account(user: User) -> None:
     user.deleted_at = timezone.now()
     user.set_unusable_password()
     user.save()
+
+
+# --- Candidatures organisateur ------------------------------------------------------
+def apply_as_organizer(user, **data):
+    from .models import OrganizerApplication
+
+    if user.role in {User.Role.ORGANIZER, User.Role.ADMIN}:
+        raise AccountError("Tu es déjà organisateur.")
+    if OrganizerApplication.objects.filter(
+        user=user, status=OrganizerApplication.Status.PENDING
+    ).exists():
+        raise AccountError("Ta candidature est déjà en cours d'examen.")
+    return OrganizerApplication.objects.create(user=user, **data)
+
+
+@transaction.atomic
+def review_application(application, *, approved: bool, reviewer) -> None:
+    from .models import OrganizerApplication
+
+    if application.status != OrganizerApplication.Status.PENDING:
+        return
+    application.status = (
+        OrganizerApplication.Status.APPROVED if approved else OrganizerApplication.Status.REJECTED
+    )
+    application.reviewed_by = reviewer
+    application.reviewed_at = timezone.now()
+    application.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+    if approved and application.user.role == User.Role.PLAYER:
+        application.user.role = User.Role.ORGANIZER
+        application.user.save(update_fields=["role"])

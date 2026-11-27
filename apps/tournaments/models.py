@@ -48,6 +48,11 @@ class Tournament(models.Model):
     swiss_rounds = models.PositiveSmallIntegerField("rondes (suisse)", default=5)
 
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    venue_approved = models.BooleanField(
+        "validé par le bar",
+        default=False,
+        help_text="Un tournoi ne peut être publié qu'après l'accord du bar qui l'accueille.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

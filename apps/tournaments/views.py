@@ -39,6 +39,7 @@ class TournamentViewSet(viewsets.ModelViewSet):
         "venue__city": ["exact", "iexact"],
         "venue__slug": ["exact"],
         "status": ["exact"],
+        "venue_approved": ["exact"],
         "starts_at": ["gte", "lte"],
     }
 
@@ -49,7 +50,7 @@ class TournamentViewSet(viewsets.ModelViewSet):
             return qs
         visible = qs.exclude(status__in=[Tournament.Status.DRAFT, Tournament.Status.CANCELLED])
         if user.is_authenticated:
-            return visible | qs.filter(organizer=user)
+            return visible | qs.filter(organizer=user) | qs.filter(venue__owner=user)
         return visible
 
     def perform_create(self, serializer):
@@ -173,6 +174,29 @@ class TournamentViewSet(viewsets.ModelViewSet):
         if not _is_manager(self.request.user, tournament):
             raise PermissionDenied("Tu n'es pas l'organisateur de ce tournoi.")
         return tournament
+
+    # --- Bar partenaire -------------------------------------------------------
+    @extend_schema(request=None)
+    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
+    def approve(self, request, slug=None):
+        """Bar : accepte d'accueillir ce tournoi (l'organisateur peut ensuite le publier)."""
+        return self._run(
+            services.approve_by_venue,
+            self.get_object(),
+            request.user,
+            payload=lambda t: {"venue_approved": t.venue_approved},
+        )
+
+    @extend_schema(request=None)
+    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
+    def reject(self, request, slug=None):
+        """Bar : refuse ce tournoi (il est annulé)."""
+        return self._run(
+            services.reject_by_venue,
+            self.get_object(),
+            request.user,
+            payload=lambda t: {"status": t.status},
+        )
 
     @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
     def start(self, request, slug=None):

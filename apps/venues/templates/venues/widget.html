@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tournois d'échecs — {{ venue.name }}</title>
+<style>
+  :root { --ink:#0F1115; --surface:#171A21; --ivory:#F4EFE6; --walnut:#6B4F3A; --brass:#C9A227; --emerald:#2E7D5B; --ruby:#B3261E; }
+  body { margin:0; font: 14px/1.4 Inter, system-ui, sans-serif; }
+  .dark { background:var(--ink); color:var(--ivory); }
+  .light { background:var(--ivory); color:var(--ink); }
+  h1 { font: 600 18px/1.2 "Playfair Display", Georgia, serif; margin:0 0 12px; color:var(--brass); }
+  ul { list-style:none; margin:0; padding:0; }
+  li { display:flex; justify-content:space-between; gap:12px; padding:10px 12px; margin-bottom:8px; border:1px solid var(--walnut); border-radius:8px; }
+  .dark li { background:var(--surface); }
+  .date { font-weight:600; }
+  .spots { color:var(--emerald); white-space:nowrap; }
+  .full { color:var(--ruby); }
+  a { color:var(--brass); text-decoration:none; font-weight:600; }
+  a:focus-visible { outline:2px solid var(--brass); outline-offset:2px; }
+  footer { margin-top:8px; font-size:12px; opacity:.8; }
+  .wrap { padding:16px; }
+</style>
+</head>
+<body class="{{ theme }}">
+<div class="wrap">
+  <h1>Prochains tournois — {{ venue.name }}</h1>
+  {% if tournaments %}
+  <ul>
+    {% for t in tournaments %}
+    <li>
+      <div>
+        <div class="date">{{ t.starts_at|date:"l j F à H\hi" }}</div>
+        <a href="{{ site }}/tournois/{{ t.slug }}" target="_blank" rel="noopener">{{ t.title }}</a>
+        <div>Cadence {{ t.time_control }}</div>
+      </div>
+      {% with left=t.spots_left %}
+      <div class="spots{% if not left %} full{% endif %}">{% if left %}{{ left }} place{{ left|pluralize }}{% else %}Complet{% endif %}</div>
+      {% endwith %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>Aucun tournoi programmé pour le moment.</p>
+  {% endif %}
+  <footer>Propulsé par <a href="{{ site }}" target="_blank" rel="noopener">ChessBar</a></footer>
+</div>
+</body>
+</html>

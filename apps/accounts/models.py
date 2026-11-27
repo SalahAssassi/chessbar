@@ -106,6 +106,7 @@ class AuditLog(models.Model):
         GDPR_EXPORT = "gdpr_export", "Export RGPD"
         ACCOUNT_DELETED = "account_deleted", "Suppression de compte"
         GIFT = "gift", "Cadeau (tickets / abonnement)"
+        APPLICATION_REVIEWED = "application_reviewed", "Candidature organisateur traitée"
 
     actor = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -126,3 +127,51 @@ class AuditLog(models.Model):
         return (
             f"{self.created_at:%d/%m/%Y %H:%M} — {self.get_action_display()} — {self.actor_label}"
         )
+
+
+class OrganizerApplication(models.Model):
+    """Candidature franchise / ambassadeur : si acceptée, le joueur devient organisateur."""
+
+    class Kind(models.TextChoices):
+        FRANCHISE = "franchise", "Franchise"
+        AMBASSADOR = "ambassador", "Ambassadeur"
+
+    class LegalStatus(models.TextChoices):
+        INDIVIDUAL = "individual", "Particulier"
+        MICRO = "micro", "Micro-entreprise"
+        COMPANY = "company", "Société"
+        ASSOCIATION = "association", "Association"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "En attente"
+        APPROVED = "approved", "Acceptée"
+        REJECTED = "rejected", "Refusée"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="organizer_applications")
+    kind = models.CharField("type", max_length=12, choices=Kind.choices)
+    legal_status = models.CharField("statut", max_length=12, choices=LegalStatus.choices)
+    company_name = models.CharField("raison sociale", max_length=150, blank=True)
+    siret = models.CharField("SIRET / SIREN", max_length=14, blank=True)
+    city = models.CharField("ville", max_length=100)
+    motivation = models.TextField("motivation", max_length=3000)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    reviewed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "candidature organisateur"
+        verbose_name_plural = "candidatures organisateur"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=models.Q(status="pending"),
+                name="one_pending_application",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user} — {self.get_kind_display()} ({self.get_status_display()})"
