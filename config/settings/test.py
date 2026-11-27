@@ -1,0 +1,12 @@
+"""Réglages des tests : rapides et sans dépendance externe (Stripe, emails, Redis)."""
+
+from .base import *  # noqa: F403
+
+DEBUG = False
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+CELERY_TASK_ALWAYS_EAGER = True
+CELERY_TASK_EAGER_PROPAGATES = True
+STRIPE_SECRET_KEY = "sk_test_dummy"
+STRIPE_WEBHOOK_SECRET = "whsec_test_dummy"

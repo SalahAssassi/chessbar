@@ -1,0 +1,59 @@
+"""Logique métier des comptes : inscription et suppression (RGPD)."""
+
+import uuid
+
+from django.db import transaction
+from django.utils import timezone
+
+from .models import User
+
+# Rôles qu'un visiteur peut choisir lui-même à l'inscription.
+# Organisateur et formateur sont attribués par l'admin (voir docs/decisions.md).
+SELF_SERVICE_ROLES = (User.Role.PLAYER, User.Role.VENUE_OWNER)
+
+
+class AccountError(Exception):
+    """Erreur métier affichée telle quelle à l'utilisateur."""
+
+
+def email_taken(email: str) -> bool:
+    return User.objects.filter(email__iexact=email.strip()).exists()
+
+
+@transaction.atomic
+def register_user(*, email: str, password: str, role: str = User.Role.PLAYER, **profile) -> User:
+    if role not in SELF_SERVICE_ROLES:
+        raise AccountError("Ce rôle est attribué par l'administrateur.")
+    if email_taken(email):
+        raise AccountError("Un compte existe déjà avec cet email.")
+    return User.objects.create_user(
+        email=email.strip().lower(),
+        password=password,
+        role=role,
+        accepted_terms_at=timezone.now(),
+        **profile,
+    )
+
+
+@transaction.atomic
+def delete_account(user: User) -> None:
+    """Supprime les données personnelles tout en gardant l'historique (parties, paiements).
+
+    Le compte est anonymisé et désactivé : les résultats de tournoi et la comptabilité
+    restent cohérents, mais plus rien ne permet d'identifier la personne.
+    """
+    if user.avatar:
+        user.avatar.delete(save=False)
+    anonymous = f"supprime-{uuid.uuid4().hex}@deleted.invalid"
+    user.email = anonymous
+    user.username = anonymous
+    user.first_name = ""
+    user.last_name = ""
+    user.city = ""
+    user.phone = ""
+    user.avatar = ""
+    user.marketing_opt_in = False
+    user.is_active = False
+    user.deleted_at = timezone.now()
+    user.set_unusable_password()
+    user.save()

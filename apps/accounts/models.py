@@ -46,6 +46,7 @@ class User(AbstractUser):
     # RGPD
     accepted_terms_at = models.DateTimeField(null=True, blank=True)
     marketing_opt_in = models.BooleanField(default=False)
+    deleted_at = models.DateTimeField("compte supprimé le", null=True, blank=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]

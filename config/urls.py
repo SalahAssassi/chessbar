@@ -1,11 +1,12 @@
 from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+
+from apps.accounts.views import ThrottledTokenObtainView, ThrottledTokenRefreshView
 
 api_v1 = [
-    path("auth/token/", TokenObtainPairView.as_view(), name="token_obtain"),
-    path("auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+    path("auth/token/", ThrottledTokenObtainView.as_view(), name="token_obtain"),
+    path("auth/token/refresh/", ThrottledTokenRefreshView.as_view(), name="token_refresh"),
     path("accounts/", include("apps.accounts.urls")),
     path("venues/", include("apps.venues.urls")),
     path("tournaments/", include("apps.tournaments.urls")),

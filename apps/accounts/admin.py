@@ -14,5 +14,5 @@ class UserAdmin(BaseUserAdmin):
         *BaseUserAdmin.fieldsets,
         ("Plateforme", {"fields": ("role", "city", "phone", "avatar")}),
         ("Stripe", {"fields": ("stripe_customer_id", "stripe_account_id")}),
-        ("RGPD", {"fields": ("accepted_terms_at", "marketing_opt_in")}),
+        ("RGPD", {"fields": ("accepted_terms_at", "marketing_opt_in", "deleted_at")}),
     )
