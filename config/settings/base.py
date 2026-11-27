@@ -4,6 +4,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 env = environ.Env()
@@ -134,6 +135,10 @@ CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = CELERY_BROKER_URL
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
+    "venue-monthly-invoices": {
+        "task": "apps.venues.tasks.generate_monthly_invoices",
+        "schedule": crontab(minute=0, hour=3, day_of_month=1),
+    },
     "expire-gift-subscriptions": {
         "task": "apps.ticketing.tasks.expire_gift_subscriptions",
         "schedule": 60 * 60,  # toutes les heures

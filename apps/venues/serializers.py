@@ -1,6 +1,8 @@
 from rest_framework import serializers
 
-from .models import Venue, VenuePhoto
+from apps.accounts.serializers import validate_avatar as validate_image
+
+from .models import Venue, VenueInvoice, VenuePhoto
 
 
 class VenuePhotoSerializer(serializers.ModelSerializer):
@@ -11,6 +13,13 @@ class VenuePhotoSerializer(serializers.ModelSerializer):
 
 class VenueSerializer(serializers.ModelSerializer):
     photos = VenuePhotoSerializer(many=True, read_only=True)
+    cover = serializers.ImageField(required=False, allow_null=True, validators=[validate_image])
+
+    def validate_siret(self, value):
+        value = value.replace(" ", "")
+        if value and (len(value) != 14 or not value.isdigit()):
+            raise serializers.ValidationError("Le SIRET doit comporter 14 chiffres.")
+        return value
 
     class Meta:
         model = Venue
@@ -28,6 +37,77 @@ class VenueSerializer(serializers.ModelSerializer):
             "longitude",
             "capacity",
             "website",
+            "siret",
+            "avg_spend_per_player_cents",
             "status",
         ]
         read_only_fields = ["slug", "status"]
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        is_owner = (
+            request
+            and request.user.is_authenticated
+            and (request.user.id == instance.owner_id or request.user.is_staff)
+        )
+        if not is_owner:  # données de gestion : visibles du seul propriétaire
+            data.pop("siret", None)
+            data.pop("avg_spend_per_player_cents", None)
+        return data
+
+
+class ReportRowSerializer(serializers.Serializer):
+    tournament = serializers.CharField()
+    slug = serializers.CharField()
+    venue = serializers.CharField()
+    starts_at = serializers.DateTimeField()
+    players = serializers.IntegerField()
+    capacity = serializers.IntegerField()
+    fill_rate = serializers.FloatField()
+    gross_cents = serializers.IntegerField()
+    venue_share_cents = serializers.IntegerField()
+    platform_share_cents = serializers.IntegerField()
+
+
+class VenueReportSerializer(serializers.Serializer):
+    venue = serializers.CharField()
+    month = serializers.DateField()
+    month_label = serializers.CharField()
+    tournaments = ReportRowSerializer(many=True)
+    tournaments_count = serializers.IntegerField()
+    players = serializers.IntegerField()
+    fill_rate = serializers.FloatField()
+    ticket_revenue_cents = serializers.IntegerField()
+    indirect_revenue_cents = serializers.IntegerField()
+    unit_price_cents = serializers.IntegerField()
+    invoice_amount_cents = serializers.IntegerField()
+
+
+class OrganizerReportSerializer(serializers.Serializer):
+    month = serializers.DateField()
+    month_label = serializers.CharField()
+    tournaments = ReportRowSerializer(many=True)
+    tournaments_count = serializers.IntegerField()
+    players = serializers.IntegerField()
+    fill_rate = serializers.FloatField()
+    gross_revenue_cents = serializers.IntegerField()
+    venue_share_cents = serializers.IntegerField()
+    platform_share_cents = serializers.IntegerField()
+
+
+class VenueInvoiceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = VenueInvoice
+        fields = [
+            "number",
+            "month",
+            "players_count",
+            "tournaments_count",
+            "unit_price_cents",
+            "amount_cents",
+            "status",
+            "issued_at",
+            "paid_at",
+        ]
+        read_only_fields = fields

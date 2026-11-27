@@ -10,6 +10,9 @@ from apps.payments import services as payment_services
 from apps.payments.serializers import CheckoutResponseSerializer
 from apps.ticketing import services as ticket_services
 from apps.ticketing import subscriptions
+from apps.venues import billing
+from apps.venues.serializers import OrganizerReportSerializer
+from apps.venues.views import REPORT_PARAMS, download, report_month
 
 from . import services
 from .models import Game, Tournament
@@ -143,6 +146,28 @@ class TournamentViewSet(viewsets.ModelViewSet):
         return Response(services.standings(self.get_object()))
 
     # --- Organisateur ---------------------------------------------------------
+    @extend_schema(parameters=REPORT_PARAMS, responses={200: OrganizerReportSerializer})
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="organizer-report",
+        permission_classes=[permissions.IsAuthenticated],
+    )
+    def organizer_report(self, request):
+        """Organisateur : CA, participants et taux de remplissage du mois (export CSV / PDF)."""
+        if request.user.role not in ORGANIZER_ROLES and not request.user.is_staff:
+            raise PermissionDenied("Réservé aux organisateurs.")
+        month = report_month(request)
+        report = billing.organizer_report(request.user, month)
+        export = request.query_params.get("export")
+        name = f"chessbar-revenus-{month:%Y-%m}"
+        if export == "csv":
+            return download(billing.to_csv(report["tournaments"]), f"{name}.csv", "text/csv")
+        if export == "pdf":
+            pdf = billing.organizer_report_pdf(report, request.user.public_name)
+            return download(pdf, f"{name}.pdf", "application/pdf")
+        return Response(OrganizerReportSerializer(report).data)
+
     def _manager_object(self):
         tournament = self.get_object()
         if not _is_manager(self.request.user, tournament):
