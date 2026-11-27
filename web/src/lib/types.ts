@@ -97,3 +97,48 @@ export type VenuePin = {
   longitude: number;
   upcoming_tournaments: number;
 };
+
+export type PaymentMethod = "free" | "card" | "ticket" | "subscription";
+
+export type MyRegistration = {
+  status: "pending_payment" | "confirmed" | "cancelled";
+  payment_method: PaymentMethod;
+  created_at: string;
+};
+
+export type Wallet = {
+  balance: number;
+  purchased_total: number;
+  tickets_until_free: number;
+  movements: {
+    id: number;
+    delta: number;
+    reason: string;
+    tournament_slug: string | null;
+    created_at: string;
+  }[];
+};
+
+export type Plan = {
+  id: number;
+  name: string;
+  months: number;
+  price_cents: number;
+  monthly_price_cents: number;
+  tournaments_per_month: number;
+};
+
+export type SubscriptionStatus = {
+  subscription: {
+    id: number;
+    plan: Plan;
+    status: string;
+    current_period_start: string | null;
+    current_period_end: string | null;
+    cancel_at_period_end: boolean;
+    renews: boolean;
+    is_gift: boolean;
+  } | null;
+  used_this_month: number;
+  remaining_this_month: number;
+};

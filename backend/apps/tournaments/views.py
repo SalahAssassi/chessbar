@@ -15,8 +15,13 @@ from apps.venues.serializers import OrganizerReportSerializer
 from apps.venues.views import REPORT_PARAMS, download, report_month
 
 from . import services
-from .models import Game, Tournament
-from .serializers import ResultSerializer, RoundSerializer, TournamentSerializer
+from .models import Game, Registration, Tournament
+from .serializers import (
+    MyRegistrationSerializer,
+    ResultSerializer,
+    RoundSerializer,
+    TournamentSerializer,
+)
 
 ORGANIZER_ROLES = {User.Role.ORGANIZER, User.Role.VENUE_OWNER, User.Role.ADMIN}
 
@@ -131,6 +136,22 @@ class TournamentViewSet(viewsets.ModelViewSet):
         except subscriptions.SubscriptionError as exc:
             return Response({"detail": str(exc)}, status=exc.status_code)
         return Response({"status": registration.status}, status=status.HTTP_201_CREATED)
+
+    @extend_schema(responses={200: MyRegistrationSerializer})
+    @action(
+        detail=True,
+        methods=["get"],
+        url_path="my-registration",
+        permission_classes=[permissions.IsAuthenticated],
+    )
+    def my_registration(self, request, slug=None):
+        """Inscription du joueur connecté à ce tournoi (404 s'il n'est pas inscrit)."""
+        registration = get_object_or_404(
+            Registration.objects.exclude(status=Registration.Status.CANCELLED),
+            tournament=self.get_object(),
+            player=request.user,
+        )
+        return Response(MyRegistrationSerializer(registration).data)
 
     @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
     def unregister(self, request, slug=None):

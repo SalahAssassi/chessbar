@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from apps.venues.models import Venue
 
-from .models import Game, Round, Tournament
+from .models import Game, Registration, Round, Tournament
 from .services import venue_approves
 
 
@@ -103,3 +103,10 @@ class RoundSerializer(serializers.ModelSerializer):
 
 class ResultSerializer(serializers.Serializer):
     result = serializers.ChoiceField(choices=["1-0", "0-1", "1/2-1/2"])
+
+
+class MyRegistrationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Registration
+        fields = ["status", "payment_method", "created_at"]
+        read_only_fields = fields

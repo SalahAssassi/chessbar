@@ -177,3 +177,37 @@ class WidgetTests(TestCase):
         self.venue.status = Venue.Status.SUSPENDED
         self.venue.save()
         self.assertEqual(self.client.get(f"/widget/bars/{self.venue.slug}/").status_code, 404)
+
+
+class MyRegistrationTests(TestCase):
+    def setUp(self):
+        owner = User.objects.create_user("bar@test.fr", "x", role=User.Role.VENUE_OWNER)
+        venue = Venue.objects.create(
+            owner=owner,
+            name="Le Fou",
+            address="x",
+            city="Paris",
+            postal_code="75011",
+            status=Venue.Status.ACTIVE,
+        )
+        self.tournament = Tournament.objects.create(
+            venue=venue,
+            organizer=owner,
+            title="Blitz",
+            ticket_price_cents=0,
+            starts_at=timezone.now() + timedelta(days=2),
+            status=Tournament.Status.PUBLISHED,
+        )
+        self.player = User.objects.create_user("joueur@test.fr", "x")
+        self.client = APIClient()
+        self.url = f"/api/v1/tournaments/{self.tournament.slug}/my-registration/"
+
+    def test_my_registration_lifecycle(self):
+        self.assertEqual(self.client.get(self.url).status_code, 401)
+        self.client.force_authenticate(self.player)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.client.post(f"/api/v1/tournaments/{self.tournament.slug}/register/")
+        data = self.client.get(self.url).data
+        self.assertEqual((data["status"], data["payment_method"]), ("confirmed", "free"))
+        self.client.post(f"/api/v1/tournaments/{self.tournament.slug}/unregister/")
+        self.assertEqual(self.client.get(self.url).status_code, 404)

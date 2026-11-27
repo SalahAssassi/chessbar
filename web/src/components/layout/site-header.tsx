@@ -3,7 +3,7 @@
 import { LogOutIcon, MenuIcon, UserIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -69,8 +69,30 @@ function UserArea() {
   );
 }
 
+/** Liens principaux ; la page courante dépend de l'URL (rendue sous <Suspense>). */
+function NavLinks({ current }: { current?: string }) {
+  return (
+    <ul className="flex items-center gap-1">
+      {NAV.map((item) => (
+        <li key={item.href}>
+          <Link
+            href={item.href}
+            aria-current={current?.startsWith(item.href) ? "page" : undefined}
+            className={cn(buttonVariants({ variant: "ghost" }), "aria-[current=page]:text-brass")}
+          >
+            {item.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CurrentNavLinks() {
+  return <NavLinks current={usePathname()} />;
+}
+
 export function SiteHeader() {
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   return (
     <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
@@ -83,22 +105,9 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
         <Logo />
         <nav aria-label="Navigation principale" className="hidden md:block">
-          <ul className="flex items-center gap-1">
-            {NAV.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={pathname.startsWith(item.href) ? "page" : undefined}
-                  className={cn(
-                    buttonVariants({ variant: "ghost" }),
-                    "aria-[current=page]:text-brass",
-                  )}
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <Suspense fallback={<NavLinks />}>
+            <CurrentNavLinks />
+          </Suspense>
         </nav>
         <div className="flex items-center gap-1">
           <ThemeToggle />
