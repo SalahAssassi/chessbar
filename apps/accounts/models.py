@@ -1,0 +1,63 @@
+import uuid
+
+from django.contrib.auth.models import AbstractUser, UserManager
+from django.db import models
+
+
+class CustomUserManager(UserManager):
+    """Connexion par email plutôt que par nom d'utilisateur."""
+
+    def create_user(self, email, password=None, **extra):
+        if not email:
+            raise ValueError("L'email est obligatoire")
+        email = self.normalize_email(email)
+        extra.setdefault("username", email)
+        user = self.model(email=email, **extra)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, email, password=None, **extra):
+        extra.setdefault("is_staff", True)
+        extra.setdefault("is_superuser", True)
+        extra.setdefault("role", User.Role.ADMIN)
+        return self.create_user(email, password, **extra)
+
+
+class User(AbstractUser):
+    class Role(models.TextChoices):
+        PLAYER = "player", "Joueur"
+        ORGANIZER = "organizer", "Organisateur"
+        VENUE_OWNER = "venue_owner", "Bar partenaire"
+        COACH = "coach", "Formateur"
+        ADMIN = "admin", "Administrateur"
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)  # QR code
+    email = models.EmailField("email", unique=True)
+    role = models.CharField(max_length=20, choices=Role.choices, default=Role.PLAYER)
+    city = models.CharField("ville", max_length=100, blank=True)
+    phone = models.CharField("téléphone", max_length=30, blank=True)
+    avatar = models.ImageField(upload_to="avatars/", blank=True)
+
+    # Stripe
+    stripe_customer_id = models.CharField(max_length=64, blank=True)  # quand il paie
+    stripe_account_id = models.CharField(max_length=64, blank=True)  # quand il reçoit (Connect)
+
+    # RGPD
+    accepted_terms_at = models.DateTimeField(null=True, blank=True)
+    marketing_opt_in = models.BooleanField(default=False)
+
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = ["username"]
+
+    objects = CustomUserManager()
+
+    class Meta:
+        verbose_name = "utilisateur"
+
+    def __str__(self):
+        return f"{self.get_full_name() or self.email} ({self.get_role_display()})"
+
+    @property
+    def can_receive_payouts(self) -> bool:
+        return bool(self.stripe_account_id)

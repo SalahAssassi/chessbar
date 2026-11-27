@@ -1,0 +1,5 @@
+from django.urls import path
+
+app_name = "tournaments"
+
+urlpatterns: list = []
