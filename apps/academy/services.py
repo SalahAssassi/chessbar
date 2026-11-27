@@ -132,3 +132,8 @@ def coach_sales(user) -> dict:
         "total_revenue_cents": sum(r["revenue_cents"] for r in rows),
         "courses": rows,
     }
+
+
+def revoke_course(payment: Payment) -> None:
+    """Remboursement d'un cours : l'accès acheté avec ce paiement est retiré."""
+    CourseEnrollment.objects.filter(payment=payment).delete()

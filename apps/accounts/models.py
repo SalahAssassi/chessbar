@@ -75,3 +75,54 @@ class User(AbstractUser):
     @property
     def can_receive_payouts(self) -> bool:
         return bool(self.stripe_account_id) and self.stripe_payouts_enabled
+
+
+class AdminOTPDevice(models.Model):
+    """Application d'authentification (TOTP) d'un membre du staff : 2FA de l'admin."""
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="otp_device")
+    secret = models.CharField(max_length=64)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    last_used_step = models.BigIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "double authentification (admin)"
+        verbose_name_plural = "doubles authentifications (admin)"
+
+    def __str__(self):
+        return f"2FA — {self.user.email}"
+
+
+class AuditLog(models.Model):
+    """Journal des actions sensibles (non modifiable)."""
+
+    class Action(models.TextChoices):
+        ADMIN_LOGIN = "admin_login", "Connexion à l'admin"
+        ADMIN_LOGIN_FAILED = "admin_login_failed", "Échec de connexion à l'admin"
+        OTP_FAILED = "otp_failed", "Code 2FA refusé"
+        OTP_ENABLED = "otp_enabled", "2FA activée"
+        REFUND = "refund", "Remboursement"
+        GDPR_EXPORT = "gdpr_export", "Export RGPD"
+        ACCOUNT_DELETED = "account_deleted", "Suppression de compte"
+        GIFT = "gift", "Cadeau (tickets / abonnement)"
+
+    actor = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    actor_label = models.CharField("auteur", max_length=255, blank=True)
+    action = models.CharField(max_length=30, choices=Action.choices)
+    target = models.CharField("cible", max_length=255, blank=True)
+    details = models.JSONField(default=dict, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "journal d'audit"
+        verbose_name_plural = "journal d'audit"
+
+    def __str__(self):
+        return (
+            f"{self.created_at:%d/%m/%Y %H:%M} — {self.get_action_display()} — {self.actor_label}"
+        )

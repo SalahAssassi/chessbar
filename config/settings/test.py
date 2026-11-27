@@ -15,3 +15,4 @@ STRIPE_WEBHOOK_SECRET = "whsec_test_dummy"
 MEDIA_ROOT = tempfile.mkdtemp(prefix="chessbar-media-")
 PRIVATE_MEDIA_ROOT = tempfile.mkdtemp(prefix="chessbar-private-")
 CELERY_BROKER_URL = "memory://"
+ADMIN_2FA_REQUIRED = False  # activée explicitement dans les tests de la 2FA

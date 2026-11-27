@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 
 from .models import Payment, RevenueSplitRule, SaleType, StripeEvent, Transfer
-from .services import compute_split, retry_transfers
+from .services import RefundError, compute_split, refund_payment, retry_transfers
 
 
 @admin.register(RevenueSplitRule)
@@ -71,10 +71,41 @@ class TransferInline(admin.TabularInline):
 @admin.register(Payment)
 class PaymentAdmin(ReadOnlyAdmin):
     list_display = ("id", "user", "sale_type", "tournament", "euros", "status", "created_at")
-    list_filter = ("status", "sale_type", "created_at")
+    list_filter = ("status", "disputed", "sale_type", "created_at")
     search_fields = ("user__email", "stripe_checkout_session_id", "stripe_payment_intent_id")
     date_hierarchy = "created_at"
     inlines = [TransferInline]
+    actions = ["refund"]
+
+    @admin.action(description="Rembourser les paiements sélectionnés")
+    def refund(self, request, queryset):
+        from apps.accounts.audit import audit
+        from apps.accounts.models import AuditLog
+
+        done = 0
+        for payment in queryset:
+            try:
+                refund_payment(payment)
+            except RefundError as exc:
+                messages.error(request, f"Paiement #{payment.pk} : {exc}")
+                continue
+            audit(
+                AuditLog.Action.REFUND,
+                actor=request.user,
+                target=f"Paiement #{payment.pk}",
+                request=request,
+                amount_cents=payment.amount_cents,
+            )
+            done += 1
+        if done:
+            messages.success(request, f"{done} paiement(s) remboursé(s).")
+
+    def has_change_permission(self, request, obj=None):
+        # nécessaire pour proposer l'action ; les champs restent en lecture seule
+        return request.user.is_superuser
+
+    def get_readonly_fields(self, request, obj=None):
+        return [f.name for f in self.model._meta.fields]
 
     @admin.display(description="montant", ordering="amount_cents")
     def euros(self, obj):

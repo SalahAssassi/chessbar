@@ -5,7 +5,7 @@ import uuid
 from django.db import transaction
 from django.utils import timezone
 
-from .models import User
+from .models import AdminOTPDevice, User
 
 # Rôles qu'un visiteur peut choisir lui-même à l'inscription.
 # Organisateur et formateur sont attribués par l'admin (voir docs/decisions.md).
@@ -57,6 +57,11 @@ def delete_account(user: User) -> None:
     Le compte est anonymisé et désactivé : les résultats de tournoi et la comptabilité
     restent cohérents, mais plus rien ne permet d'identifier la personne.
     """
+    from apps.notifications.models import DeviceToken, Notification
+
+    DeviceToken.objects.filter(user=user).delete()
+    Notification.objects.filter(user=user).delete()
+    AdminOTPDevice.objects.filter(user=user).delete()
     if user.avatar:
         user.avatar.delete(save=False)
     anonymous = f"supprime-{uuid.uuid4().hex}@deleted.invalid"

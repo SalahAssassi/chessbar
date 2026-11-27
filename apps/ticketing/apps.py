@@ -10,3 +10,10 @@ class TicketingConfig(AppConfig):
         from . import receivers, subscriptions  # noqa: F401
 
         subscriptions.connect_webhooks()
+
+        from apps.payments import services as payments
+        from apps.payments.models import SaleType
+
+        from . import services
+
+        payments.register_revoker(SaleType.TICKET_PACK, services.revoke_pack)

@@ -1,0 +1,26 @@
+{% extends "admin/base_site.html" %}
+{% load chessbar %}
+{% block content %}
+<div id="content-main">
+  <h2>Ce mois-ci (depuis le {{ stats.month|date:"d/m/Y" }})</h2>
+  <table>
+    <tr><th>Chiffre d'affaires encaissé</th><td>{{ stats.revenue_cents|euros }}</td></tr>
+    <tr><th>Part plateforme</th><td>{{ stats.platform_revenue_cents|euros }}</td></tr>
+    {% for type, total in stats.revenue_by_type.items %}
+      <tr><th>— {{ type }}</th><td>{{ total|euros }}</td></tr>
+    {% endfor %}
+    <tr><th>Remboursements</th><td>{{ stats.refunds_this_month }}</td></tr>
+    <tr><th>Nouveaux comptes</th><td>{{ stats.new_users }}</td></tr>
+  </table>
+  <h2>Activité (30 derniers jours)</h2>
+  <table>
+    <tr><th>Joueurs actifs</th><td>{{ stats.active_players }}</td></tr>
+    <tr><th>Organisateurs actifs</th><td>{{ stats.active_organizers }}</td></tr>
+    <tr><th>Bars actifs / en attente de validation</th><td>{{ stats.active_venues }} / {{ stats.pending_venues }}</td></tr>
+    <tr><th>Abonnements actifs</th><td>{{ stats.active_subscriptions }}</td></tr>
+    <tr><th>Tournois à venir</th><td>{{ stats.upcoming_tournaments }}</td></tr>
+  </table>
+  <h2>À traiter</h2>
+  <p><a href="{% url 'admin:payments_payment_changelist' %}?status__exact=needs_review">{{ stats.payments_to_review }} paiement(s) à vérifier (dont litiges)</a></p>
+</div>
+{% endblock %}

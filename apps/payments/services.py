@@ -551,3 +551,101 @@ def _on_account_updated(account: dict[str, Any]) -> None:
 
 
 _HANDLERS["account.updated"] = _on_account_updated
+
+
+# --- Remboursements et litiges ---------------------------------------------------------
+class RefundError(PaymentError):
+    """Remboursement impossible (message affiché à l'admin)."""
+
+
+# Annulation de ce qui a été fourni (inscription, accès au cours, tickets) par type de vente.
+_REVOKERS: dict[str, Callable[[Payment], None]] = {}
+
+
+def register_revoker(sale_type: str, revoker: Callable[[Payment], None]) -> None:
+    """Un module retire ce qu'il a fourni ; lever RefundError si c'est impossible."""
+    _REVOKERS[sale_type] = revoker
+
+
+def _revoke_tournament_ticket(payment: Payment) -> None:
+    registration = (
+        Registration.objects.select_for_update().filter(pk=payment.registration_id).first()
+    )
+    if registration and registration.status != Registration.Status.CANCELLED:
+        registration.status = Registration.Status.CANCELLED
+        registration.save(update_fields=["status"])
+
+
+_REVOKERS[SaleType.TOURNAMENT_TICKET] = _revoke_tournament_ticket
+
+
+def refund_payment(payment: Payment, *, refund_at_stripe: bool = True) -> Payment:
+    """Rembourse un paiement : retire la commande, reprend les reversements, rembourse.
+
+    `refund_at_stripe=False` : le remboursement a déjà été fait dans Stripe (webhook).
+    Chaque appel Stripe a sa clé d'idempotence : en cas d'échec, l'action peut être relancée.
+    """
+    with transaction.atomic():
+        payment = Payment.objects.select_for_update().get(pk=payment.pk)
+        if payment.status == Payment.Status.REFUNDED:
+            return payment
+        if payment.status not in {Payment.Status.PAID, Payment.Status.NEEDS_REVIEW}:
+            raise RefundError("Seul un paiement encaissé peut être remboursé.")
+        if refund_at_stripe and not payment.stripe_payment_intent_id:
+            raise RefundError(
+                "Remboursement à faire depuis le tableau de bord Stripe (facture d'abonnement)."
+            )
+        revoker = _REVOKERS.get(payment.sale_type)
+        if revoker:  # chaque module vérifie lui-même ce qui a réellement été fourni
+            revoker(payment)
+        try:
+            for transfer in payment.transfers.select_for_update().exclude(
+                status=Transfer.Status.REVERSED
+            ):
+                if transfer.status == Transfer.Status.SENT:
+                    gateway.reverse_transfer(
+                        transfer_id=transfer.pk, stripe_transfer_id=transfer.stripe_transfer_id
+                    )
+                transfer.status = Transfer.Status.REVERSED
+                transfer.save(update_fields=["status", "updated_at"])
+            if refund_at_stripe:
+                payment.stripe_refund_id = gateway.create_refund(
+                    payment_id=payment.pk, payment_intent_id=payment.stripe_payment_intent_id
+                )
+        except gateway.PaymentGatewayError as exc:
+            raise RefundError(f"Stripe a refusé l'opération ({exc}). Réessaie plus tard.") from exc
+        payment.status = Payment.Status.REFUNDED
+        payment.refunded_at = timezone.now()
+        payment.save()
+        return payment
+
+
+def _payment_for_intent(obj: dict[str, Any]) -> Payment | None:
+    intent = obj.get("payment_intent")
+    return Payment.objects.filter(stripe_payment_intent_id=intent).first() if intent else None
+
+
+def _on_charge_refunded(charge: dict[str, Any]) -> None:
+    payment = _payment_for_intent(charge)
+    if payment is None or payment.status == Payment.Status.REFUNDED:
+        return
+    if charge.get("amount_refunded") != charge.get("amount"):
+        _flag(payment, "Remboursement partiel fait dans Stripe : à régulariser à la main.")
+        return
+    try:
+        refund_payment(payment, refund_at_stripe=False)
+    except RefundError as exc:
+        _flag(payment, f"Remboursé dans Stripe mais non régularisé : {exc}")
+
+
+def _on_dispute_created(dispute: dict[str, Any]) -> None:
+    payment = _payment_for_intent(dispute)
+    if payment:
+        logger.error("Litige sur le paiement %s", payment.pk)
+        payment.disputed = True
+        payment.review_reason = f"Litige bancaire ({dispute.get('reason', 'motif inconnu')})."
+        payment.save(update_fields=["disputed", "review_reason", "updated_at"])
+
+
+_HANDLERS["charge.refunded"] = _on_charge_refunded
+_HANDLERS["charge.dispute.created"] = _on_dispute_created

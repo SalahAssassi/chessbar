@@ -107,3 +107,30 @@ def grant_tickets(user, count: int, note: str = "") -> None:
         raise TicketError("Le nombre de tickets offerts doit être positif.")
     wallet = _locked_wallet(user)
     _move(wallet, count, TicketMovement.Reason.ADMIN_GRANT, note=note[:255])
+
+
+@transaction.atomic
+def revoke_pack(payment: Payment) -> None:
+    """Remboursement d'un pack : reprend ses tickets (et la fidélité gagnée avec).
+
+    Impossible si le joueur a déjà utilisé une partie de ces tickets.
+    """
+    credited = TicketMovement.objects.filter(
+        payment=payment,
+        reason__in=[TicketMovement.Reason.PURCHASE, TicketMovement.Reason.LOYALTY_BONUS],
+    )
+    total = sum(credited.values_list("delta", flat=True))
+    if (
+        total <= 0
+        or TicketMovement.objects.filter(
+            payment=payment, reason=TicketMovement.Reason.PACK_REFUND
+        ).exists()
+    ):
+        return
+    wallet = _locked_wallet(payment.user)
+    if wallet.balance < total:
+        raise payments.RefundError(
+            f"Le joueur a déjà utilisé des tickets de ce pack (solde {wallet.balance} / {total})."
+        )
+    wallet.purchased_total = max(wallet.purchased_total - payment.ticket_pack.tickets, 0)
+    _move(wallet, -total, TicketMovement.Reason.PACK_REFUND, payment=payment)

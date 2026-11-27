@@ -13,3 +13,4 @@ class AcademyConfig(AppConfig):
         from . import services
 
         payments.register_fulfiller(SaleType.COURSE, services.fulfill_course)
+        payments.register_revoker(SaleType.COURSE, services.revoke_course)

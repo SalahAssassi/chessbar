@@ -277,3 +277,30 @@ def credit_customer_balance(
     except stripe.StripeError as exc:
         raise PaymentGatewayError(_error_label(exc)) from exc
     return txn.id
+
+
+def create_refund(*, payment_id: int, payment_intent_id: str) -> str:
+    """Remboursement intégral (idempotent : un seul remboursement par paiement)."""
+    try:
+        refund = stripe.Refund.create(
+            api_key=_api_key(),
+            idempotency_key=f"chessbar-refund-{payment_id}",
+            payment_intent=payment_intent_id,
+            metadata={"payment_id": str(payment_id)},
+        )
+    except stripe.StripeError as exc:
+        raise PaymentGatewayError(_error_label(exc)) from exc
+    return refund.id
+
+
+def reverse_transfer(*, transfer_id: int, stripe_transfer_id: str) -> str:
+    """Reprend au bénéficiaire un reversement déjà envoyé (avant de rembourser l'acheteur)."""
+    try:
+        reversal = stripe.Transfer.create_reversal(
+            stripe_transfer_id,
+            api_key=_api_key(),
+            idempotency_key=f"chessbar-reversal-{transfer_id}",
+        )
+    except stripe.StripeError as exc:
+        raise PaymentGatewayError(_error_label(exc)) from exc
+    return reversal.id

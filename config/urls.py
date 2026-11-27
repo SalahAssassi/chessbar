@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.accounts.admin_views import dashboard_view, otp_view
 from apps.accounts.views import ThrottledTokenObtainView, ThrottledTokenRefreshView
 
 api_v1 = [
@@ -19,6 +20,8 @@ api_v1 = [
 ]
 
 urlpatterns = [
+    path("admin/2fa/", otp_view, name="admin-2fa"),
+    path("admin/dashboard/", dashboard_view, name="admin-dashboard"),
     path("admin/", admin.site.urls),
     path("api/v1/", include(api_v1)),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),

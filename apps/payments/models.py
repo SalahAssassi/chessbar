@@ -95,6 +95,7 @@ class Payment(models.Model):
         EXPIRED = "expired", "Expiré"
         FAILED = "failed", "Échoué"
         NEEDS_REVIEW = "needs_review", "À vérifier"
+        REFUNDED = "refunded", "Remboursé"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -148,6 +149,7 @@ class Payment(models.Model):
         "statut", max_length=20, choices=Status.choices, default=Status.PENDING
     )
     review_reason = models.CharField("motif de vérification", max_length=255, blank=True)
+    disputed = models.BooleanField("litige bancaire", default=False)
 
     stripe_checkout_session_id = models.CharField(
         max_length=255, unique=True, null=True, blank=True
@@ -168,6 +170,8 @@ class Payment(models.Model):
     created_at = models.DateTimeField("créé le", auto_now_add=True)
     updated_at = models.DateTimeField("modifié le", auto_now=True)
     paid_at = models.DateTimeField("payé le", null=True, blank=True)
+    refunded_at = models.DateTimeField("remboursé le", null=True, blank=True)
+    stripe_refund_id = models.CharField(max_length=255, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -212,6 +216,7 @@ class Transfer(models.Model):
         PENDING = "pending", "À envoyer"
         SENT = "sent", "Envoyé"
         FAILED = "failed", "Échoué"
+        REVERSED = "reversed", "Annulé (remboursement)"
 
     payment = models.ForeignKey(
         Payment, on_delete=models.PROTECT, related_name="transfers", verbose_name="paiement"

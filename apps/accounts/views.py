@@ -1,3 +1,6 @@
+import json
+
+from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -5,7 +8,9 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from . import services
+from . import dashboard, gdpr, services
+from .audit import audit
+from .models import AuditLog
 from .serializers import (
     AccountDeleteSerializer,
     MeSerializer,
@@ -64,6 +69,7 @@ class MeView(generics.RetrieveUpdateAPIView):
         """Suppression du compte (RGPD) : confirmation par mot de passe."""
         serializer = AccountDeleteSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
+        audit(AuditLog.Action.ACCOUNT_DELETED, actor=request.user, request=request)
         services.delete_account(request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -79,3 +85,29 @@ class PasswordChangeView(APIView):
         request.user.set_password(serializer.validated_data["new_password"])
         request.user.save(update_fields=["password"])
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class DataExportView(APIView):
+    """RGPD : télécharger toutes ses données (JSON)."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "auth"
+
+    @extend_schema(responses={(200, "application/json"): dict})
+    def get(self, request):
+        audit(AuditLog.Action.GDPR_EXPORT, actor=request.user, request=request)
+        content = json.dumps(gdpr.export_user_data(request.user), ensure_ascii=False, indent=2)
+        response = HttpResponse(content, content_type="application/json; charset=utf-8")
+        response["Content-Disposition"] = 'attachment; filename="mes-donnees-chessbar.json"'
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+
+class PlatformStatsView(APIView):
+    """Administrateur : indicateurs de la plateforme (CA, activité, à traiter)."""
+
+    permission_classes = [permissions.IsAdminUser]
+
+    @extend_schema(responses={200: dict})
+    def get(self, request):
+        return Response(dashboard.platform_stats())

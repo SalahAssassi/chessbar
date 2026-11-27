@@ -55,6 +55,7 @@ class TicketMovement(models.Model):
         TOURNAMENT_ENTRY = "tournament_entry", "Inscription à un tournoi"
         REFUND = "refund", "Désinscription (ticket rendu)"
         ADMIN_GRANT = "admin_grant", "Offert par l'administrateur"
+        PACK_REFUND = "pack_refund", "Pack remboursé"
 
     wallet = models.ForeignKey(TicketWallet, on_delete=models.CASCADE, related_name="movements")
     delta = models.IntegerField("variation")
