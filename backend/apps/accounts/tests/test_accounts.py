@@ -139,3 +139,24 @@ class ErrorFormatTests(TestCase):
         res = APIClient().get("/api/v1/tournaments/inexistant/")
         self.assertEqual(res.status_code, 404)
         self.assertEqual(res.data, {"detail": "Élément introuvable."})
+
+
+class PaginationTests(TestCase):
+    def test_client_chooses_page_size_within_limit(self):
+        owner = User.objects.create_user("bar@test.fr", "x", role=User.Role.VENUE_OWNER)
+        from apps.venues.models import Venue
+
+        for i in range(3):
+            Venue.objects.create(
+                owner=owner,
+                name=f"Bar {i}",
+                address="x",
+                city="Paris",
+                postal_code="75000",
+                status=Venue.Status.ACTIVE,
+            )
+        res = APIClient().get("/api/v1/venues/?page_size=2")
+        self.assertEqual((res.data["count"], len(res.data["results"])), (3, 2))
+        from config.pagination import StandardPagination
+
+        self.assertEqual(StandardPagination.max_page_size, 100)

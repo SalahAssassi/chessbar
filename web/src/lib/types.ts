@@ -256,3 +256,92 @@ export const TOURNAMENT_STATUS_LABELS: Record<TournamentStatus, string> = {
   finished: "Terminé",
   cancelled: "Annulé",
 };
+
+export type CourseLevel = "beginner" | "intermediate" | "advanced";
+export const LEVEL_LABELS: Record<CourseLevel, string> = {
+  beginner: "Débutant",
+  intermediate: "Intermédiaire",
+  advanced: "Avancé",
+};
+
+export type CourseSummary = {
+  id: number;
+  slug: string;
+  title: string;
+  summary: string;
+  level: CourseLevel;
+  cover: string | null;
+  price_cents: number;
+  coach_name: string;
+  venue: { slug: string; name: string; city: string } | null;
+  lessons_count: number;
+};
+
+export type LessonOutline = {
+  id: number;
+  title: string;
+  is_preview: boolean;
+  has_video: boolean;
+  has_pdf: boolean;
+  positions_count: number;
+};
+
+export type CourseDetail = CourseSummary & {
+  description: string;
+  has_access: boolean;
+  sections: { id: number; title: string; position: number; lessons: LessonOutline[] }[];
+};
+
+export type FenPosition = { fen: string; comment?: string };
+
+export type LessonContent = {
+  id: number;
+  course_slug: string;
+  title: string;
+  objectives: string;
+  comments: string;
+  fen_positions: FenPosition[];
+  video_url: string | null;
+  pdf_url: string | null;
+};
+
+export type ManagedCourse = {
+  id: number;
+  slug: string;
+  title: string;
+  summary: string;
+  description: string;
+  level: CourseLevel;
+  cover: string | null;
+  price_cents: number;
+  venue_id: number | null;
+  status: "draft" | "published" | "archived";
+  created_at: string;
+};
+
+export type ManagedSection = { id: number; course: number; title: string; position: number };
+
+export type ManagedLesson = {
+  id: number;
+  section: number;
+  title: string;
+  position: number;
+  objectives: string;
+  comments: string;
+  fen_positions: FenPosition[];
+  pdf: boolean;
+  is_preview: boolean;
+  has_video: boolean;
+};
+
+export type CoachSales = {
+  total_sales: number;
+  total_revenue_cents: number;
+  courses: { id: number; slug: string; title: string; sales: number; revenue_cents: number }[];
+};
+
+export const COURSE_STATUS_LABELS: Record<ManagedCourse["status"], string> = {
+  draft: "Brouillon",
+  published: "Publié",
+  archived: "Archivé",
+};
