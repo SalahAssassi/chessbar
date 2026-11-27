@@ -7,4 +7,6 @@ class TicketingConfig(AppConfig):
     verbose_name = "Tickets"
 
     def ready(self):
-        from . import receivers  # noqa: F401
+        from . import receivers, subscriptions  # noqa: F401
+
+        subscriptions.connect_webhooks()

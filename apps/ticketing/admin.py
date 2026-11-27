@@ -2,8 +2,8 @@ from django import forms
 from django.contrib import admin, messages
 from django.shortcuts import render
 
-from . import services
-from .models import TicketMovement, TicketPack, TicketWallet
+from . import services, subscriptions
+from .models import Subscription, SubscriptionPlan, TicketMovement, TicketPack, TicketWallet
 
 
 @admin.register(TicketPack)
@@ -68,3 +68,67 @@ class TicketWalletAdmin(admin.ModelAdmin):
             "admin/ticketing/grant.html",
             {"form": form, "wallets": queryset, "title": "Offrir des tickets"},
         )
+
+
+@admin.register(SubscriptionPlan)
+class SubscriptionPlanAdmin(admin.ModelAdmin):
+    list_display = ("name", "months", "price_cents", "tournaments_per_month", "is_active")
+    list_editable = ("is_active",)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class GiftSubscriptionForm(forms.ModelForm):
+    """Ajout depuis l'admin = abonnement offert (sans paiement)."""
+
+    months = forms.IntegerField(
+        label="Mois offerts",
+        min_value=1,
+        max_value=12,
+        initial=1,
+        help_text="Jusqu'à la fin du mois en cours + (mois − 1).",
+    )
+
+    class Meta:
+        model = Subscription
+        fields = ["user", "plan", "note"]
+
+
+@admin.register(Subscription)
+class SubscriptionAdmin(admin.ModelAdmin):
+    list_display = (
+        "user",
+        "plan",
+        "status",
+        "current_period_end",
+        "cancel_at_period_end",
+        "is_gift",
+    )
+    list_filter = ("status", "plan", "is_gift", "cancel_at_period_end")
+    search_fields = ("user__email", "stripe_subscription_id")
+    autocomplete_fields = ["user"]
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        if obj is None:
+            kwargs["form"] = GiftSubscriptionForm
+        return super().get_form(request, obj, change=change, **kwargs)
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj is None:
+            return ()
+        return [f.name for f in self.model._meta.fields]
+
+    def save_model(self, request, obj, form, change):
+        if change:
+            return
+        gift = subscriptions.gift_subscription(
+            form.cleaned_data["user"],
+            form.cleaned_data["plan"],
+            form.cleaned_data["months"],
+            form.cleaned_data.get("note", ""),
+        )
+        obj.pk = gift.pk
+
+    def has_delete_permission(self, request, obj=None):
+        return False

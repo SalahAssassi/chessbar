@@ -130,6 +130,12 @@ CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localho
 CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = CELERY_BROKER_URL
 CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    "expire-gift-subscriptions": {
+        "task": "apps.ticketing.tasks.expire_gift_subscriptions",
+        "schedule": 60 * 60,  # toutes les heures
+    },
+}
 
 # URL du front (redirections Stripe, liens dans les emails)
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")

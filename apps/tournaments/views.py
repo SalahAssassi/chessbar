@@ -9,6 +9,7 @@ from apps.accounts.models import User
 from apps.payments import services as payment_services
 from apps.payments.serializers import CheckoutResponseSerializer
 from apps.ticketing import services as ticket_services
+from apps.ticketing import subscriptions
 
 from . import services
 from .models import Game, Tournament
@@ -110,6 +111,21 @@ class TournamentViewSet(viewsets.ModelViewSet):
             registration = ticket_services.register_with_ticket(self.get_object(), request.user)
         except ticket_services.TicketError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"status": registration.status}, status=status.HTTP_201_CREATED)
+
+    @extend_schema(request=None)
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="register-with-subscription",
+        permission_classes=[permissions.IsAuthenticated],
+    )
+    def register_with_subscription(self, request, slug=None):
+        """Tournoi payant : inscription incluse dans l'abonnement (quota mensuel)."""
+        try:
+            registration = subscriptions.register_with_subscription(self.get_object(), request.user)
+        except subscriptions.SubscriptionError as exc:
+            return Response({"detail": str(exc)}, status=exc.status_code)
         return Response({"status": registration.status}, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])

@@ -218,16 +218,28 @@ def process_stripe_event(event: dict[str, Any]) -> bool:
     L'enregistrement de l'événement et ses effets sont dans la même transaction :
     en cas d'erreur, tout est annulé et Stripe pourra renvoyer l'événement.
     """
-    handler = _HANDLERS.get(event["type"])
+    handlers = [h for h in [_HANDLERS.get(event["type"])] if h]
+    handlers += _EXTRA_HANDLERS.get(event["type"], [])
     with transaction.atomic():
         try:
             with transaction.atomic():
                 StripeEvent.objects.create(event_id=event["id"], type=event["type"])
         except IntegrityError:
             return False
-        if handler:
+        for handler in handlers:
             handler(event["data"]["object"])
     return True
+
+
+EventHandler = Callable[[dict[str, Any]], None]
+_EXTRA_HANDLERS: dict[str, list[EventHandler]] = {}
+
+
+def register_event_handler(event_type: str, handler: EventHandler) -> None:
+    """Permet à un autre module (ex. abonnements) de traiter des événements Stripe."""
+    handlers = _EXTRA_HANDLERS.setdefault(event_type, [])
+    if handler not in handlers:
+        handlers.append(handler)
 
 
 def _payment_id(session: dict[str, Any]) -> int | None:
@@ -247,7 +259,8 @@ def _lock_session_payment(session: dict[str, Any]) -> Payment | None:
         else None
     )
     if row is None:
-        logger.warning("Session Stripe %s sans paiement ChessBar connu.", session.get("id"))
+        if session.get("mode") != "subscription":
+            logger.warning("Session Stripe %s sans paiement ChessBar connu.", session.get("id"))
         return None
     if row[1] is not None:
         Tournament.objects.select_for_update().filter(pk=row[1]).first()
@@ -277,6 +290,8 @@ def _release_registration(payment: Payment) -> None:
 
 
 def _on_session_completed(session: dict[str, Any]) -> None:
+    if session.get("mode") == "subscription":
+        return  # traité par le module des abonnements
     # Moyen de paiement différé : on attend « async_payment_succeeded »
     if session.get("payment_status") == "paid":
         _fulfill(session)
@@ -368,6 +383,20 @@ def flag_refund_after_unregister(registration) -> None:
     )
     if payment:
         _flag(payment, "Désinscription après paiement : remboursement à décider.")
+
+
+def record_paid_invoice(user, *, sale_type: str, amount_cents: int, invoice_id: str, **links):
+    """Facture d'abonnement payée : enregistre l'encaissement (une seule fois par facture)."""
+    existing = Payment.objects.filter(stripe_invoice_id=invoice_id).first()
+    if existing or amount_cents <= 0:
+        return existing
+    payment = create_pending_payment(
+        user, sale_type=sale_type, amount_cents=amount_cents, stripe_invoice_id=invoice_id, **links
+    )
+    payment.status = Payment.Status.PAID
+    payment.paid_at = timezone.now()
+    payment.save(update_fields=["status", "paid_at", "updated_at"])
+    return payment
 
 
 # --- Reversements Stripe Connect -------------------------------------------------

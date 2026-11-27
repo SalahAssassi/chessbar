@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import TicketMovement, TicketPack
+from .models import Subscription, SubscriptionPlan, TicketMovement, TicketPack
 
 
 class TicketPackSerializer(serializers.ModelSerializer):
@@ -31,3 +31,50 @@ class WalletSerializer(serializers.Serializer):
     purchased_total = serializers.IntegerField()
     tickets_until_free = serializers.IntegerField()
     movements = TicketMovementSerializer(many=True)
+
+
+class SubscriptionPlanSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SubscriptionPlan
+        fields = [
+            "id",
+            "name",
+            "months",
+            "price_cents",
+            "monthly_price_cents",
+            "tournaments_per_month",
+        ]
+        read_only_fields = fields
+
+
+class SubscriptionSerializer(serializers.ModelSerializer):
+    plan = SubscriptionPlanSerializer(read_only=True)
+    renews = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = Subscription
+        fields = [
+            "id",
+            "plan",
+            "status",
+            "current_period_start",
+            "current_period_end",
+            "cancel_at_period_end",
+            "renews",
+            "is_gift",
+        ]
+        read_only_fields = fields
+
+
+class SubscriptionStatusSerializer(serializers.Serializer):
+    subscription = SubscriptionSerializer(allow_null=True)
+    used_this_month = serializers.IntegerField()
+    remaining_this_month = serializers.IntegerField()
+
+
+class RenewalSerializer(serializers.Serializer):
+    renew = serializers.BooleanField()
+
+
+class SubscriptionCheckoutSerializer(serializers.Serializer):
+    checkout_url = serializers.URLField()

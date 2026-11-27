@@ -81,3 +81,71 @@ class TicketMovement(models.Model):
 
     def __str__(self):
         return f"{self.delta:+d} — {self.get_reason_display()}"
+
+
+class SubscriptionPlan(models.Model):
+    """Formule d'abonnement (tarifs réglables dans l'admin). Montants en centimes."""
+
+    name = models.CharField("nom", max_length=80)
+    months = models.PositiveSmallIntegerField("durée facturée (mois)")
+    price_cents = models.PositiveIntegerField(
+        "prix par période (centimes)", help_text="4197 = 41,97 € tous les 3 mois"
+    )
+    tournaments_per_month = models.PositiveSmallIntegerField("tournois inclus par mois", default=4)
+    is_active = models.BooleanField("en vente", default=True)
+    position = models.PositiveSmallIntegerField("ordre d'affichage", default=0)
+
+    class Meta:
+        ordering = ["position", "months"]
+        verbose_name = "formule d'abonnement"
+        verbose_name_plural = "formules d'abonnement"
+        constraints = [
+            models.CheckConstraint(condition=models.Q(months__gt=0), name="plan_months_positive"),
+            models.CheckConstraint(
+                condition=models.Q(price_cents__gt=0), name="plan_price_positive"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} — {self.price_cents / 100:.2f} € / {self.months} mois"
+
+    @property
+    def monthly_price_cents(self) -> int:
+        return self.price_cents // self.months
+
+
+class Subscription(models.Model):
+    """Abonnement d'un joueur : géré par Stripe Billing, ou offert par l'admin."""
+
+    class Status(models.TextChoices):
+        INCOMPLETE = "incomplete", "En attente du premier paiement"
+        ACTIVE = "active", "Actif"
+        PAST_DUE = "past_due", "Paiement en retard"
+        CANCELED = "canceled", "Terminé"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="subscriptions"
+    )
+    plan = models.ForeignKey(SubscriptionPlan, on_delete=models.PROTECT, related_name="+")
+    status = models.CharField(
+        "statut", max_length=12, choices=Status.choices, default=Status.INCOMPLETE
+    )
+    stripe_subscription_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    current_period_start = models.DateTimeField("début de période", null=True, blank=True)
+    current_period_end = models.DateTimeField("fin de période", null=True, blank=True)
+    cancel_at_period_end = models.BooleanField("résilié en fin de période", default=False)
+    is_gift = models.BooleanField("offert", default=False)
+    note = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "abonnement"
+
+    def __str__(self):
+        return f"{self.user} — {self.plan.name} ({self.get_status_display()})"
+
+    @property
+    def renews(self) -> bool:
+        return bool(self.stripe_subscription_id) and not self.cancel_at_period_end

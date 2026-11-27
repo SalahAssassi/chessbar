@@ -187,3 +187,75 @@ def payouts_enabled(account: dict[str, Any]) -> bool:
     """Un compte peut recevoir des reversements quand la capacité « transfers » est active."""
     capabilities = account.get("capabilities") or {}
     return capabilities.get("transfers") == "active" and bool(account.get("payouts_enabled"))
+
+
+# --- Stripe Billing (abonnements) ---------------------------------------------------
+def create_customer(*, user_id: int, email: str, name: str) -> str:
+    try:
+        customer = stripe.Customer.create(
+            api_key=_api_key(),
+            idempotency_key=f"chessbar-customer-{user_id}",
+            email=email or None,
+            name=name or None,
+            metadata={"user_id": str(user_id)},
+        )
+    except stripe.StripeError as exc:
+        raise PaymentGatewayError(_error_label(exc)) from exc
+    return customer.id
+
+
+def create_subscription_checkout(
+    *,
+    customer_id: str,
+    plan_id: int,
+    user_id: int,
+    product_name: str,
+    amount_cents: int,
+    currency: str,
+    interval_months: int,
+    billing_cycle_anchor: datetime,
+    success_url: str,
+    cancel_url: str,
+) -> CheckoutSession:
+    """Checkout en mode abonnement : prorata jusqu'à l'ancre, puis renouvellement à l'ancre."""
+    metadata = {"user_id": str(user_id), "plan_id": str(plan_id)}
+    try:
+        session = stripe.checkout.Session.create(
+            api_key=_api_key(),
+            mode="subscription",
+            customer=customer_id,
+            line_items=[
+                {
+                    "quantity": 1,
+                    "price_data": {
+                        "currency": currency,
+                        "unit_amount": amount_cents,
+                        "recurring": {"interval": "month", "interval_count": interval_months},
+                        "product_data": {"name": product_name},
+                    },
+                }
+            ],
+            client_reference_id=str(user_id),
+            metadata=metadata,
+            subscription_data={
+                "metadata": metadata,
+                "billing_cycle_anchor": int(billing_cycle_anchor.timestamp()),
+                "proration_behavior": "create_prorations",
+            },
+            success_url=success_url,
+            cancel_url=cancel_url,
+        )
+    except stripe.StripeError as exc:
+        raise PaymentGatewayError(_error_label(exc)) from exc
+    return CheckoutSession(
+        id=session.id,
+        url=session.url,
+        expires_at=datetime.fromtimestamp(session.expires_at, tz=UTC),
+    )
+
+
+def set_cancel_at_period_end(subscription_id: str, cancel: bool) -> None:
+    try:
+        stripe.Subscription.modify(subscription_id, api_key=_api_key(), cancel_at_period_end=cancel)
+    except stripe.StripeError as exc:
+        raise PaymentGatewayError(_error_label(exc)) from exc

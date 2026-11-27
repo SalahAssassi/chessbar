@@ -147,6 +147,15 @@ class Payment(models.Model):
     stripe_checkout_url = models.TextField(blank=True)
     checkout_expires_at = models.DateTimeField("expiration du checkout", null=True, blank=True)
     stripe_payment_intent_id = models.CharField(max_length=255, blank=True)
+    stripe_invoice_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    subscription = models.ForeignKey(
+        "ticketing.Subscription",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="payments",
+        verbose_name="abonnement",
+    )
 
     created_at = models.DateTimeField("créé le", auto_now_add=True)
     updated_at = models.DateTimeField("modifié le", auto_now=True)
