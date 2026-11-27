@@ -87,3 +87,13 @@ export const ROLE_LABELS: Record<Role, string> = {
   coach: "Formateur",
   admin: "Administrateur",
 };
+
+export type VenuePin = {
+  slug: string;
+  name: string;
+  city: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  upcoming_tournaments: number;
+};

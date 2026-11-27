@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -9,9 +10,15 @@ from rest_framework.response import Response
 
 from apps.accounts.models import User
 
-from . import billing
+from . import billing, services
 from .models import Venue, VenueInvoice
-from .serializers import VenueInvoiceSerializer, VenueReportSerializer, VenueSerializer
+from .serializers import (
+    VenueInvoiceSerializer,
+    VenueMapQuerySerializer,
+    VenueMapSerializer,
+    VenueReportSerializer,
+    VenueSerializer,
+)
 
 REPORT_PARAMS = [
     OpenApiParameter("month", str, description="Mois AAAA-MM (par défaut : mois en cours)"),
@@ -53,7 +60,12 @@ class VenueViewSet(viewsets.ModelViewSet):
         qs = Venue.objects.prefetch_related("photos")
         if self.action == "list":
             return qs.filter(status=Venue.Status.ACTIVE)
-        return qs
+        user = self.request.user
+        if user.is_authenticated and user.is_staff:
+            return qs
+        # Bars en attente ou suspendus : visibles de leur seul propriétaire
+        mine = Q(owner=user) if user.is_authenticated else Q(pk__in=[])
+        return qs.filter(Q(status=Venue.Status.ACTIVE) | mine)
 
     def perform_create(self, serializer):
         user = self.request.user
@@ -66,6 +78,23 @@ class VenueViewSet(viewsets.ModelViewSet):
         if venue.owner_id != self.request.user.id and not self.request.user.is_staff:
             raise PermissionDenied("Ce bar ne t'appartient pas.")
         return venue
+
+    @extend_schema(
+        parameters=[VenueMapQuerySerializer], responses={200: VenueMapSerializer(many=True)}
+    )
+    @action(
+        detail=False,
+        methods=["get"],
+        permission_classes=[permissions.AllowAny],
+        pagination_class=None,
+        filterset_fields=[],
+    )
+    def map(self, request):
+        """Carte publique : tous les bars actifs géolocalisés (sans pagination)."""
+        query = VenueMapQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        venues = services.map_venues(**query.validated_data)
+        return Response(VenueMapSerializer(venues, many=True).data)
 
     @extend_schema(parameters=REPORT_PARAMS, responses={200: VenueReportSerializer})
     @action(detail=True, methods=["get"], permission_classes=[permissions.IsAuthenticated])

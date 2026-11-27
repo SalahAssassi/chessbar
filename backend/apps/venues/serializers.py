@@ -111,3 +111,37 @@ class VenueInvoiceSerializer(serializers.ModelSerializer):
             "paid_at",
         ]
         read_only_fields = fields
+
+
+class VenueMapSerializer(serializers.ModelSerializer):
+    latitude = serializers.FloatField()
+    longitude = serializers.FloatField()
+    upcoming_tournaments = serializers.IntegerField()
+
+    class Meta:
+        model = Venue
+        fields = [
+            "slug",
+            "name",
+            "city",
+            "address",
+            "latitude",
+            "longitude",
+            "upcoming_tournaments",
+        ]
+        read_only_fields = fields
+
+
+class VenueMapQuerySerializer(serializers.Serializer):
+    city = serializers.CharField(required=False, allow_blank=True, max_length=100)
+    date_from = serializers.DateTimeField(required=False)
+    date_to = serializers.DateTimeField(required=False)
+
+    def validate(self, attrs):
+        if (
+            attrs.get("date_from")
+            and attrs.get("date_to")
+            and attrs["date_to"] < attrs["date_from"]
+        ):
+            raise serializers.ValidationError("La date de fin précède la date de début.")
+        return attrs
