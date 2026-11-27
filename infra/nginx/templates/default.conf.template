@@ -1,0 +1,57 @@
+# Proxy de production ChessBar. Variables remplacées au démarrage (image nginx officielle) :
+# ${DOMAIN}. Certificats Let's Encrypt montés dans /etc/letsencrypt.
+
+upstream chessbar_api { server backend:8000; }
+upstream chessbar_web { server web:3000; }
+
+server {
+    listen 80;
+    server_name ${DOMAIN};
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${DOMAIN};
+
+    ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # Vidéos : envoyées directement à Cloudflare ; ici seulement PDF (20 Mo) et images
+    client_max_body_size 25M;
+    server_tokens off;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+
+    # En-têtes transmis aux applications. X-Forwarded-For : nginx AJOUTE l'IP réelle en
+    # dernier, que Django lit (DRF_NUM_PROXIES=1) : un en-tête forgé par le client est ignoré.
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $host;
+
+    location /api/    { proxy_pass http://chessbar_api; }
+    location /admin/  { proxy_pass http://chessbar_api; }
+    location /widget/ { proxy_pass http://chessbar_api; }
+
+    location /static/ {
+        alias /srv/static/;
+        expires 30d;
+        access_log off;
+    }
+    # Médias publics (photos de bars, couvertures). Les PDF de cours sont dans un autre
+    # volume, jamais monté ici : ils ne sortent que par lien signé de l'API.
+    location /media/ {
+        alias /srv/media/;
+        expires 7d;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    location / { proxy_pass http://chessbar_web; }
+}

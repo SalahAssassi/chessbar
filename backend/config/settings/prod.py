@@ -17,3 +17,10 @@ CACHES = {
         "LOCATION": env("REDIS_URL", default="redis://localhost:6379/1"),  # noqa: F405
     }
 }
+
+# Domaines autorisés à soumettre des formulaires (admin) derrière le proxy HTTPS
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])  # noqa: F405
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+EMAIL_BACKEND = env(  # noqa: F405
+    "EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend"
+)
