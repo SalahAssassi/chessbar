@@ -63,5 +63,15 @@ class User(AbstractUser):
         return f"{self.get_full_name() or self.email} ({self.get_role_display()})"
 
     @property
+    def public_name(self) -> str:
+        """Nom affiché publiquement (classements, profils) : « Prénom N. », jamais l'email."""
+        if self.deleted_at:
+            return "Joueur supprimé"
+        first, last = self.first_name.strip(), self.last_name.strip()
+        if first:
+            return f"{first} {last[0]}." if last else first
+        return f"Joueur #{self.pk}"
+
+    @property
     def can_receive_payouts(self) -> bool:
         return bool(self.stripe_account_id) and self.stripe_payouts_enabled

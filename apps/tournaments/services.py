@@ -6,7 +6,7 @@ from django.db import transaction
 
 from .models import Game, Registration, Round, Tournament
 from .pairing import SwissPlayer, round_robin_schedule, swiss_pairings
-from .signals import registration_cancelled
+from .signals import game_result_recorded, registration_cancelled
 
 
 class TournamentError(Exception):
@@ -161,8 +161,10 @@ def record_result(game: Game, result: str) -> Game:
     tournament = game.round.tournament
     if tournament.status != Tournament.Status.ONGOING:
         raise TournamentError("Le tournoi n'est pas en cours.")
+    previous_result = game.result
     game.result = result
     game.save(update_fields=["result"])
+    game_result_recorded.send(sender=Game, game=game, previous_result=previous_result)
 
     # Fin automatique quand toutes les parties de la dernière ronde sont jouées
     all_done = not Game.objects.filter(
@@ -184,7 +186,7 @@ def standings(tournament: Tournament) -> list[dict]:
     names = {}
     for p in _confirmed_players(tournament):
         points[p.pk]
-        names[p.pk] = p.get_full_name() or p.email
+        names[p.pk] = p.public_name
     for g in Game.objects.filter(round__tournament=tournament).exclude(result=""):
         w, b = g.points()
         points[g.white_id] += w

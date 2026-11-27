@@ -55,7 +55,7 @@ class GameSerializer(serializers.ModelSerializer):
         read_only_fields = ["board", "white", "black"]
 
     def _name(self, user):
-        return (user.get_full_name() or user.email) if user else None
+        return user.public_name if user else None
 
     def get_white_name(self, obj):
         return self._name(obj.white)

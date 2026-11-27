@@ -37,7 +37,7 @@ class CourseListSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_coach_name(self, obj) -> str:
-        return obj.coach.get_full_name() or "Formateur ChessBar"
+        return obj.coach.public_name
 
 
 class LessonOutlineSerializer(serializers.ModelSerializer):
