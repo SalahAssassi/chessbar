@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOutIcon, MenuIcon, UserIcon, XIcon } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { BellIcon, LogOutIcon, MenuIcon, UserIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLogout, useMe } from "@/hooks/use-me";
+import { api } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +31,29 @@ export const NAV = [
   { href: "/classements", label: "Classements" },
   { href: "/tarifs", label: "Tarifs" },
 ];
+
+function NotificationBell() {
+  const { data } = useQuery({
+    queryKey: ["unread"],
+    queryFn: () => api<{ unread: number }>("notifications/inbox/unread"),
+    refetchInterval: 60_000,
+  });
+  const unread = data?.unread ?? 0;
+  return (
+    <Link
+      href="/espace/notifications"
+      className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "relative")}
+      aria-label={unread ? `Notifications : ${unread} non lue(s)` : "Notifications"}
+    >
+      <BellIcon />
+      {unread ? (
+        <span className="absolute -top-0.5 -right-0.5 grid min-w-4 place-items-center rounded-full bg-ruby px-1 text-[10px] font-semibold text-ivory">
+          {unread > 9 ? "9+" : unread}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
 
 function UserArea() {
   const { data: me, isPending } = useMe();
@@ -47,25 +72,28 @@ function UserArea() {
     );
   }
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" aria-label="Mon compte" />}>
-        <UserIcon />
-        <span className="max-w-32 truncate">{me.first_name || "Mon compte"}</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel>
-          <span className="block truncate">{me.email}</span>
-          <span className="text-xs text-muted-foreground">{ROLE_LABELS[me.role]}</span>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link href="/espace" />}>Mon espace</DropdownMenuItem>
-        <DropdownMenuItem render={<Link href="/espace/profil" />}>Mon profil</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => logout.mutate()} disabled={logout.isPending}>
-          <LogOutIcon /> Se déconnecter
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="flex items-center gap-1">
+      <NotificationBell />
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="outline" aria-label="Mon compte" />}>
+          <UserIcon />
+          <span className="max-w-32 truncate">{me.first_name || "Mon compte"}</span>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuLabel>
+            <span className="block truncate">{me.email}</span>
+            <span className="text-xs text-muted-foreground">{ROLE_LABELS[me.role]}</span>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem render={<Link href="/espace" />}>Mon espace</DropdownMenuItem>
+          <DropdownMenuItem render={<Link href="/espace/profil" />}>Mon profil</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => logout.mutate()} disabled={logout.isPending}>
+            <LogOutIcon /> Se déconnecter
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 

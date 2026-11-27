@@ -345,3 +345,13 @@ export const COURSE_STATUS_LABELS: Record<ManagedCourse["status"], string> = {
   published: "Publié",
   archived: "Archivé",
 };
+
+export type InboxItem = {
+  id: number;
+  kind: string;
+  title: string;
+  body: string;
+  url: string;
+  is_read: boolean;
+  created_at: string;
+};
