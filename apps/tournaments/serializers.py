@@ -14,7 +14,8 @@ class VenueMiniSerializer(serializers.ModelSerializer):
 class TournamentSerializer(serializers.ModelSerializer):
     venue = VenueMiniSerializer(read_only=True)
     venue_id = serializers.PrimaryKeyRelatedField(
-        source="venue", queryset=Venue.objects.filter(status=Venue.Status.ACTIVE),
+        source="venue",
+        queryset=Venue.objects.filter(status=Venue.Status.ACTIVE),
         write_only=True,
     )
     spots_left = serializers.IntegerField(read_only=True)
@@ -23,10 +24,23 @@ class TournamentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tournament
         fields = [
-            "id", "slug", "title", "description", "cover", "venue", "venue_id",
-            "starts_at", "registration_deadline", "max_players", "spots_left",
-            "registration_open", "ticket_price", "time_control", "format",
-            "swiss_rounds", "status",
+            "id",
+            "slug",
+            "title",
+            "description",
+            "cover",
+            "venue",
+            "venue_id",
+            "starts_at",
+            "registration_deadline",
+            "max_players",
+            "spots_left",
+            "registration_open",
+            "ticket_price",
+            "time_control",
+            "format",
+            "swiss_rounds",
+            "status",
         ]
         read_only_fields = ["slug"]
 

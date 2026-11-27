@@ -27,8 +27,12 @@ class TournamentViewSet(viewsets.ModelViewSet):
     serializer_class = TournamentSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
     lookup_field = "slug"
-    filterset_fields = {"venue__city": ["exact", "iexact"], "venue__slug": ["exact"],
-                        "status": ["exact"], "starts_at": ["gte", "lte"]}
+    filterset_fields = {
+        "venue__city": ["exact", "iexact"],
+        "venue__slug": ["exact"],
+        "status": ["exact"],
+        "starts_at": ["gte", "lte"],
+    }
 
     def get_queryset(self):
         qs = Tournament.objects.select_related("venue", "organizer")
@@ -66,9 +70,13 @@ class TournamentViewSet(viewsets.ModelViewSet):
     # --- Joueur ---------------------------------------------------------------
     @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
     def register(self, request, slug=None):
-        return self._run(services.register_player, self.get_object(), request.user,
-                         ok_status=status.HTTP_201_CREATED,
-                         payload=lambda r: {"status": r.status})
+        return self._run(
+            services.register_player,
+            self.get_object(),
+            request.user,
+            ok_status=status.HTTP_201_CREATED,
+            payload=lambda r: {"status": r.status},
+        )
 
     @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
     def unregister(self, request, slug=None):
@@ -93,23 +101,44 @@ class TournamentViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
     def start(self, request, slug=None):
-        return self._run(services.start_tournament, self._manager_object(),
-                         payload=lambda rounds: {"rounds": len(rounds)})
+        return self._run(
+            services.start_tournament,
+            self._manager_object(),
+            payload=lambda rounds: {"rounds": len(rounds)},
+        )
 
-    @action(detail=True, methods=["post"], url_path="next-round",
-            permission_classes=[permissions.IsAuthenticated])
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="next-round",
+        permission_classes=[permissions.IsAuthenticated],
+    )
     def next_round(self, request, slug=None):
-        return self._run(services.next_swiss_round, self._manager_object(),
-                         ok_status=status.HTTP_201_CREATED,
-                         payload=lambda r: RoundSerializer(r).data)
+        return self._run(
+            services.next_swiss_round,
+            self._manager_object(),
+            ok_status=status.HTTP_201_CREATED,
+            payload=lambda r: RoundSerializer(r).data,
+        )
 
-    @action(detail=True, methods=["post"], url_path=r"games/(?P<game_id>\d+)/result",
-            permission_classes=[permissions.IsAuthenticated])
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path=r"games/(?P<game_id>\d+)/result",
+        permission_classes=[permissions.IsAuthenticated],
+    )
     def result(self, request, slug=None, game_id=None):
         tournament = self._manager_object()
         game = get_object_or_404(Game, pk=game_id, round__tournament=tournament)
         data = ResultSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        return self._run(services.record_result, game, data.validated_data["result"],
-                         payload=lambda g: {"game": g.id, "result": g.result,
-                                            "tournament_status": g.round.tournament.status})
+        return self._run(
+            services.record_result,
+            game,
+            data.validated_data["result"],
+            payload=lambda g: {
+                "game": g.id,
+                "result": g.result,
+                "tournament_status": g.round.tournament.status,
+            },
+        )

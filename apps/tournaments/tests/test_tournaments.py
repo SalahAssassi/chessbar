@@ -14,33 +14,47 @@ from apps.venues.models import Venue
 class TournamentFlowTests(TestCase):
     def setUp(self):
         self.client = APIClient()
-        self.owner = User.objects.create_user("bar@test.fr", "Motdepasse123!",
-                                              role=User.Role.VENUE_OWNER)
-        self.venue = Venue.objects.create(owner=self.owner, name="Le Fou du Roi", address="x",
-                                          city="Paris", postal_code="75011",
-                                          status=Venue.Status.ACTIVE)
-        self.organizer = User.objects.create_user("orga@test.fr", "Motdepasse123!",
-                                                  role=User.Role.ORGANIZER)
-        self.players = [User.objects.create_user(f"j{i}@test.fr", "Motdepasse123!")
-                        for i in range(4)]
+        self.owner = User.objects.create_user(
+            "bar@test.fr", "Motdepasse123!", role=User.Role.VENUE_OWNER
+        )
+        self.venue = Venue.objects.create(
+            owner=self.owner,
+            name="Le Fou du Roi",
+            address="x",
+            city="Paris",
+            postal_code="75011",
+            status=Venue.Status.ACTIVE,
+        )
+        self.organizer = User.objects.create_user(
+            "orga@test.fr", "Motdepasse123!", role=User.Role.ORGANIZER
+        )
+        self.players = [
+            User.objects.create_user(f"j{i}@test.fr", "Motdepasse123!") for i in range(4)
+        ]
 
     def make_tournament(self, **kw):
-        data = dict(venue=self.venue, organizer=self.organizer, title="Blitz du mardi",
-                    starts_at=timezone.now() + timedelta(days=2), max_players=4,
-                    ticket_price=Decimal("0"), status=Tournament.Status.PUBLISHED)
+        data = {
+            "venue": self.venue,
+            "organizer": self.organizer,
+            "title": "Blitz du mardi",
+            "starts_at": timezone.now() + timedelta(days=2),
+            "max_players": 4,
+            "ticket_price": Decimal("0"),
+            "status": Tournament.Status.PUBLISHED,
+        }
         data.update(kw)
         return Tournament.objects.create(**data)
 
     # --- inscriptions ---------------------------------------------------------
     def test_free_tournament_confirms_directly(self):
         t = self.make_tournament()
-        self.assertEqual(register_player(t, self.players[0]).status,
-                         Registration.Status.CONFIRMED)
+        self.assertEqual(register_player(t, self.players[0]).status, Registration.Status.CONFIRMED)
 
     def test_paid_tournament_waits_for_payment(self):
         t = self.make_tournament(ticket_price=Decimal("5"))
-        self.assertEqual(register_player(t, self.players[0]).status,
-                         Registration.Status.PENDING_PAYMENT)
+        self.assertEqual(
+            register_player(t, self.players[0]).status, Registration.Status.PENDING_PAYMENT
+        )
 
     def test_full_and_duplicate(self):
         t = self.make_tournament(max_players=1)
@@ -72,8 +86,9 @@ class TournamentFlowTests(TestCase):
         self.assertEqual(t.format, Tournament.Format.ROUND_ROBIN)
 
         for game in Game.objects.filter(round__tournament=t):
-            res = self.client.post(f"/api/v1/tournaments/{t.slug}/games/{game.id}/result/",
-                                   {"result": "1-0"})
+            res = self.client.post(
+                f"/api/v1/tournaments/{t.slug}/games/{game.id}/result/", {"result": "1-0"}
+            )
             self.assertEqual(res.status_code, 200, res.content)
 
         t.refresh_from_db()

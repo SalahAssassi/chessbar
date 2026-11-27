@@ -42,6 +42,9 @@ class Venue(models.Model):
         verbose_name = "bar partenaire"
         verbose_name_plural = "bars partenaires"
 
+    def __str__(self):
+        return f"{self.name} ({self.city})"
+
     def save(self, *args, **kwargs):
         if not self.slug:
             base = slugify(f"{self.name}-{self.city}")
@@ -52,9 +55,6 @@ class Venue(models.Model):
             self.slug = slug
         super().save(*args, **kwargs)
 
-    def __str__(self):
-        return f"{self.name} ({self.city})"
-
 
 class VenuePhoto(models.Model):
     venue = models.ForeignKey(Venue, on_delete=models.CASCADE, related_name="photos")
@@ -63,3 +63,8 @@ class VenuePhoto(models.Model):
 
     class Meta:
         ordering = ["position"]
+        verbose_name = "photo du bar"
+        verbose_name_plural = "photos du bar"
+
+    def __str__(self):
+        return f"Photo {self.position} — {self.venue}"

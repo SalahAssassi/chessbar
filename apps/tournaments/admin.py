@@ -12,8 +12,16 @@ class RegistrationInline(admin.TabularInline):
 
 @admin.register(Tournament)
 class TournamentAdmin(admin.ModelAdmin):
-    list_display = ("title", "venue", "starts_at", "format", "max_players", "spots_left",
-                    "ticket_price", "status")
+    list_display = (
+        "title",
+        "venue",
+        "starts_at",
+        "format",
+        "max_players",
+        "spots_left",
+        "ticket_price",
+        "status",
+    )
     list_filter = ("status", "format", "venue__city", "venue")
     search_fields = ("title", "venue__name", "venue__city")
     date_hierarchy = "starts_at"
@@ -25,7 +33,8 @@ class TournamentAdmin(admin.ModelAdmin):
     @admin.action(description="Publier (ouvrir les inscriptions)")
     def publish(self, request, queryset):
         n = queryset.filter(status=Tournament.Status.DRAFT).update(
-            status=Tournament.Status.PUBLISHED)
+            status=Tournament.Status.PUBLISHED
+        )
         self.message_user(request, f"{n} tournoi(s) publié(s).")
 
     @admin.action(description="Lancer le tournoi (générer les appariements)")

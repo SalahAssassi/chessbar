@@ -10,7 +10,8 @@ class UserAdmin(BaseUserAdmin):
     list_filter = ("role", "is_active", "city")
     search_fields = ("email", "first_name", "last_name")
     ordering = ("email",)
-    fieldsets = BaseUserAdmin.fieldsets + (
+    fieldsets = (
+        *BaseUserAdmin.fieldsets,
         ("Plateforme", {"fields": ("role", "city", "phone", "avatar")}),
         ("Stripe", {"fields": ("stripe_customer_id", "stripe_account_id")}),
         ("RGPD", {"fields": ("accepted_terms_at", "marketing_opt_in")}),

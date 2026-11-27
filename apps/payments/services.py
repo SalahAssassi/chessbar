@@ -1,4 +1,5 @@
 """Calcul de la répartition d'un paiement entre plateforme, bar et formateur."""
+
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, Decimal
 

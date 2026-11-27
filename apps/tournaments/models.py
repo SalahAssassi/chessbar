@@ -26,10 +26,12 @@ class Tournament(models.Model):
         FINISHED = "finished", "Terminé"
         CANCELLED = "cancelled", "Annulé"
 
-    venue = models.ForeignKey(Venue, on_delete=models.PROTECT, related_name="tournaments",
-                              verbose_name="bar")
-    organizer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
-                                  related_name="organized_tournaments")
+    venue = models.ForeignKey(
+        Venue, on_delete=models.PROTECT, related_name="tournaments", verbose_name="bar"
+    )
+    organizer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="organized_tournaments"
+    )
     title = models.CharField("titre", max_length=150)
     slug = models.SlugField(max_length=180, unique=True, blank=True)
     description = models.TextField(blank=True)
@@ -38,10 +40,12 @@ class Tournament(models.Model):
     starts_at = models.DateTimeField("début")
     registration_deadline = models.DateTimeField("fin des inscriptions", null=True, blank=True)
     max_players = models.PositiveIntegerField("places", default=16)
-    ticket_price = models.DecimalField("prix du ticket (€)", max_digits=7, decimal_places=2,
-                                       default=Decimal("5.00"))
-    time_control = models.CharField("cadence", max_length=20, default="5+3",
-                                    help_text="minutes + incrément, ex. 5+3")
+    ticket_price = models.DecimalField(
+        "prix du ticket (€)", max_digits=7, decimal_places=2, default=Decimal("5.00")
+    )
+    time_control = models.CharField(
+        "cadence", max_length=20, default="5+3", help_text="minutes + incrément, ex. 5+3"
+    )
     format = models.CharField(max_length=20, choices=Format.choices, default=Format.AUTO)
     swiss_rounds = models.PositiveSmallIntegerField("rondes (suisse)", default=5)
 
@@ -99,12 +103,13 @@ class Registration(models.Model):
         CONFIRMED = "confirmed", "Confirmée"
         CANCELLED = "cancelled", "Annulée"
 
-    tournament = models.ForeignKey(Tournament, on_delete=models.CASCADE,
-                                   related_name="registrations")
-    player = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
-                               related_name="registrations")
-    status = models.CharField(max_length=20, choices=Status.choices,
-                              default=Status.PENDING_PAYMENT)
+    tournament = models.ForeignKey(
+        Tournament, on_delete=models.CASCADE, related_name="registrations"
+    )
+    player = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="registrations"
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING_PAYMENT)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -146,12 +151,19 @@ class Game(models.Model):
 
     round = models.ForeignKey(Round, on_delete=models.CASCADE, related_name="games")
     board = models.PositiveSmallIntegerField("table")
-    white = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
-                              related_name="games_as_white")
-    black = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
-                              related_name="games_as_black", null=True, blank=True)
-    result = models.CharField(max_length=8, choices=Result.choices, default=Result.PENDING,
-                              blank=True)
+    white = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="games_as_white"
+    )
+    black = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="games_as_black",
+        null=True,
+        blank=True,
+    )
+    result = models.CharField(
+        max_length=8, choices=Result.choices, default=Result.PENDING, blank=True
+    )
 
     class Meta:
         ordering = ["round__number", "board"]

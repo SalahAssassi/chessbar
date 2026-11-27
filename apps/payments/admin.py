@@ -6,11 +6,23 @@ from .services import compute_split
 
 @admin.register(RevenueSplitRule)
 class RevenueSplitRuleAdmin(admin.ModelAdmin):
-    list_display = ("sale_type", "coach_percent", "venue_percent", "platform_percent",
-                    "example_20_eur", "updated_at")
+    list_display = (
+        "sale_type",
+        "coach_percent",
+        "venue_percent",
+        "platform_percent",
+        "example_20_eur",
+        "updated_at",
+    )
     readonly_fields = ("example_20_eur", "updated_at")
-    fields = ("sale_type", "coach_percent", "venue_percent", "platform_percent",
-              "example_20_eur", "updated_at")
+    fields = (
+        "sale_type",
+        "coach_percent",
+        "venue_percent",
+        "platform_percent",
+        "example_20_eur",
+        "updated_at",
+    )
 
     @admin.display(description="Exemple sur 20 €")
     def example_20_eur(self, obj):

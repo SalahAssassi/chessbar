@@ -26,7 +26,7 @@ class RoundRobinTests(SimpleTestCase):
 
     def test_colors_roughly_balanced(self):
         rounds = round_robin_schedule(list(range(8)))
-        whites = {p: 0 for p in range(8)}
+        whites = dict.fromkeys(range(8), 0)
         for pairings in rounds:
             for w, _ in pairings:
                 whites[w] += 1

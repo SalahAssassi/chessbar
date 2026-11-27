@@ -1,4 +1,5 @@
 """Logique métier des tournois : inscription, lancement, rondes, résultats, classement."""
+
 from collections import defaultdict
 
 from django.db import transaction
@@ -22,8 +23,11 @@ def register_player(tournament: Tournament, player) -> Registration:
         raise TournamentError("Les inscriptions sont fermées ou le tournoi est complet.")
 
     # Gratuit → confirmé directement ; payant → confirmé par le webhook Stripe (étape paiement)
-    status = (Registration.Status.CONFIRMED if tournament.ticket_price == 0
-              else Registration.Status.PENDING_PAYMENT)
+    status = (
+        Registration.Status.CONFIRMED
+        if tournament.ticket_price == 0
+        else Registration.Status.PENDING_PAYMENT
+    )
     if existing:
         existing.status = status
         existing.save(update_fields=["status"])
@@ -34,24 +38,33 @@ def register_player(tournament: Tournament, player) -> Registration:
 def cancel_registration(tournament: Tournament, player) -> None:
     if tournament.status != Tournament.Status.PUBLISHED:
         raise TournamentError("Impossible de se désinscrire : le tournoi a commencé.")
-    updated = Registration.objects.filter(
-        tournament=tournament, player=player
-    ).exclude(status=Registration.Status.CANCELLED).update(status=Registration.Status.CANCELLED)
+    updated = (
+        Registration.objects.filter(tournament=tournament, player=player)
+        .exclude(status=Registration.Status.CANCELLED)
+        .update(status=Registration.Status.CANCELLED)
+    )
     if not updated:
         raise TournamentError("Tu n'es pas inscrit à ce tournoi.")
 
 
 # --- Déroulement ---------------------------------------------------------------
 def _confirmed_players(tournament):
-    return [r.player for r in tournament.registrations.filter(
-        status=Registration.Status.CONFIRMED).select_related("player").order_by("created_at")]
+    return [
+        r.player
+        for r in tournament.registrations.filter(status=Registration.Status.CONFIRMED)
+        .select_related("player")
+        .order_by("created_at")
+    ]
 
 
 def _create_round(tournament, number, pairings):
     rnd = Round.objects.create(tournament=tournament, number=number)
     for board, (white, black) in enumerate(pairings, start=1):
         Game.objects.create(
-            round=rnd, board=board, white=white, black=black,
+            round=rnd,
+            board=board,
+            white=white,
+            black=black,
             result=Game.Result.BYE if black is None else Game.Result.PENDING,
         )
     return rnd
@@ -71,8 +84,10 @@ def start_tournament(tournament: Tournament) -> list[Round]:
     tournament.save(update_fields=["format", "status", "updated_at"])
 
     if fmt == Tournament.Format.ROUND_ROBIN:
-        return [_create_round(tournament, i, p)
-                for i, p in enumerate(round_robin_schedule(players), start=1)]
+        return [
+            _create_round(tournament, i, p)
+            for i, p in enumerate(round_robin_schedule(players), start=1)
+        ]
     return [next_swiss_round(tournament)]
 
 
@@ -106,8 +121,9 @@ def next_swiss_round(tournament: Tournament) -> Round:
 
     pairings = swiss_pairings(list(players.values()))
     users = {u.pk: u for u in _confirmed_players(tournament)}
-    return _create_round(tournament, number,
-                         [(users[w], users[b] if b else None) for w, b in pairings])
+    return _create_round(
+        tournament, number, [(users[w], users[b] if b else None) for w, b in pairings]
+    )
 
 
 @transaction.atomic
@@ -123,10 +139,13 @@ def record_result(game: Game, result: str) -> Game:
     game.save(update_fields=["result"])
 
     # Fin automatique quand toutes les parties de la dernière ronde sont jouées
-    all_done = not Game.objects.filter(round__tournament=tournament,
-                                       result=Game.Result.PENDING).exists()
-    last_round = (tournament.format == Tournament.Format.ROUND_ROBIN
-                  or tournament.rounds.count() >= tournament.swiss_rounds)
+    all_done = not Game.objects.filter(
+        round__tournament=tournament, result=Game.Result.PENDING
+    ).exists()
+    last_round = (
+        tournament.format == Tournament.Format.ROUND_ROBIN
+        or tournament.rounds.count() >= tournament.swiss_rounds
+    )
     if all_done and last_round:
         tournament.status = Tournament.Status.FINISHED
         tournament.save(update_fields=["status", "updated_at"])
@@ -150,13 +169,16 @@ def standings(tournament: Tournament) -> list[dict]:
             wins[g.white_id] += w == 1
             wins[g.black_id] += b == 1
 
-    rows = [{
-        "player_id": pid,
-        "name": names.get(pid, str(pid)),
-        "points": points[pid],
-        "buchholz": sum(points[o] for o in opponents[pid]),
-        "wins": wins[pid],
-    } for pid in points]
+    rows = [
+        {
+            "player_id": pid,
+            "name": names.get(pid, str(pid)),
+            "points": points[pid],
+            "buchholz": sum(points[o] for o in opponents[pid]),
+            "wins": wins[pid],
+        }
+        for pid in points
+    ]
     rows.sort(key=lambda r: (-r["points"], -r["buchholz"], -r["wins"], r["name"]))
     for rank, row in enumerate(rows, start=1):
         row["rank"] = rank

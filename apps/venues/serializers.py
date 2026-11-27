@@ -15,8 +15,19 @@ class VenueSerializer(serializers.ModelSerializer):
     class Meta:
         model = Venue
         fields = [
-            "id", "slug", "name", "description", "cover", "photos",
-            "address", "city", "postal_code", "latitude", "longitude",
-            "capacity", "website", "status",
+            "id",
+            "slug",
+            "name",
+            "description",
+            "cover",
+            "photos",
+            "address",
+            "city",
+            "postal_code",
+            "latitude",
+            "longitude",
+            "capacity",
+            "website",
+            "status",
         ]
         read_only_fields = ["slug", "status"]

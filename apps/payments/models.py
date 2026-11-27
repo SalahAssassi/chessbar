@@ -33,7 +33,10 @@ class RevenueSplitRule(models.Model):
         "% plateforme", max_digits=5, decimal_places=2, default=0, validators=PERCENT_VALIDATORS
     )
     venue_percent = models.DecimalField(
-        "% bar (local owner)", max_digits=5, decimal_places=2, default=0,
+        "% bar (local owner)",
+        max_digits=5,
+        decimal_places=2,
+        default=0,
         validators=PERCENT_VALIDATORS,
     )
     coach_percent = models.DecimalField(
@@ -52,6 +55,10 @@ class RevenueSplitRule(models.Model):
             parts.insert(0, f"formateur {self.coach_percent} %")
         return f"{self.get_sale_type_display()} — " + " · ".join(parts)
 
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
     def clean(self):
         errors = {}
         allowed = self.ALLOWED.get(self.sale_type, set())
@@ -62,7 +69,3 @@ class RevenueSplitRule(models.Model):
             errors["__all__"] = f"Le total doit faire 100 % (actuellement {total} %)."
         if errors:
             raise ValidationError(errors)
-
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        super().save(*args, **kwargs)

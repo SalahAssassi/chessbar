@@ -5,20 +5,21 @@
   alternance des couleurs, un exempt par ronde si nombre impair). À remplacer plus
   tard par bbpPairings / JaVaFo pour des tournois homologués FIDE.
 """
+
 from __future__ import annotations
 
+from collections.abc import Hashable
 from dataclasses import dataclass, field
-from typing import Hashable, Optional
 
 Player = Hashable
-Pairing = tuple[Player, Optional[Player]]  # (blancs, noirs) — noirs None = exempt
+Pairing = tuple[Player, Player | None]  # (blancs, noirs) — noirs None = exempt
 
 
 def round_robin_schedule(players: list[Player]) -> list[list[Pairing]]:
     """Toutes les rondes d'un Round Robin (n-1 rondes, ou n si n impair)."""
     if len(players) < 2:
         raise ValueError("Il faut au moins 2 joueurs")
-    ring: list[Optional[Player]] = list(players)
+    ring: list[Player | None] = list(players)
     if len(ring) % 2:
         ring.append(None)  # le joueur face à None est exempt
     n = len(ring)
@@ -59,7 +60,7 @@ def swiss_pairings(players: list[SwissPlayer]) -> list[Pairing]:
         raise ValueError("Il faut au moins 2 joueurs")
     ordered = sorted(players, key=lambda p: (-p.score, -p.rating, str(p.id)))
 
-    bye: Optional[SwissPlayer] = None
+    bye: SwissPlayer | None = None
     if len(ordered) % 2:
         # exempt : le plus faible qui n'a pas encore été exempt
         for p in reversed(ordered):
@@ -94,7 +95,7 @@ def _pair(pool: list[SwissPlayer]):
     for i, candidate in enumerate(rest):
         if candidate.id in first.opponents:
             continue
-        sub = _pair(rest[:i] + rest[i + 1:])
+        sub = _pair(rest[:i] + rest[i + 1 :])
         if sub is not None:
             return [(first, candidate), *sub]
     return None
