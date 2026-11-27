@@ -408,6 +408,7 @@ def record_paid_invoice(user, *, sale_type: str, amount_cents: int, invoice_id: 
     payment.status = Payment.Status.PAID
     payment.paid_at = timezone.now()
     payment.save(update_fields=["status", "paid_at", "updated_at"])
+    payment_paid.send(sender=Payment, payment=payment)
     return payment
 
 

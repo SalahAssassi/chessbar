@@ -7,3 +7,6 @@ registration_cancelled = Signal()
 
 # Envoyé dans la transaction de saisie d'un résultat. Arguments : game, previous_result.
 game_result_recorded = Signal()
+
+# Envoyé quand la dernière partie d'un tournoi est saisie. Argument : tournament.
+tournament_finished = Signal()

@@ -29,6 +29,7 @@ class RegisterSerializer(serializers.Serializer):
     )
     accept_terms = serializers.BooleanField(write_only=True)
     marketing_opt_in = serializers.BooleanField(default=False)
+    referral_code = serializers.CharField(max_length=12, required=False, allow_blank=True)
 
     def validate_accept_terms(self, value):
         if not value:

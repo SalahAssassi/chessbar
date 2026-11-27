@@ -55,7 +55,7 @@ def current_subscription(user) -> Subscription | None:
 
 
 # --- Souscription ------------------------------------------------------------------
-def _ensure_customer(user) -> str:
+def ensure_customer(user) -> str:
     if not user.stripe_customer_id:
         user.stripe_customer_id = gateway.create_customer(
             user_id=user.pk, email=user.email, name=user.get_full_name()
@@ -72,7 +72,7 @@ def start_subscription_checkout(plan: SubscriptionPlan, user) -> str:
     page = f"{settings.FRONTEND_URL.rstrip('/')}/espace/abonnement"
     try:
         session = gateway.create_subscription_checkout(
-            customer_id=_ensure_customer(user),
+            customer_id=ensure_customer(user),
             plan_id=plan.pk,
             user_id=user.pk,
             product_name=f"Abonnement ChessBar — {plan.name}",

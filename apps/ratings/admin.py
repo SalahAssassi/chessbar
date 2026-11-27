@@ -1,4 +1,4 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 
 from .models import PlayerRating, RatingChange, Season
 
@@ -6,6 +6,14 @@ from .models import PlayerRating, RatingChange, Season
 @admin.register(Season)
 class SeasonAdmin(admin.ModelAdmin):
     list_display = ("name", "starts_on", "ends_on")
+    actions = ["crown_champions"]
+
+    @admin.action(description="Clôturer : sacrer les champions de bar de la saison")
+    def crown_champions(self, request, queryset):
+        from apps.loyalty.services import crown_bar_champions
+
+        total = sum(crown_bar_champions(season) for season in queryset)
+        messages.success(request, f"{total} champion(s) de bar sacré(s).")
 
 
 @admin.register(PlayerRating)

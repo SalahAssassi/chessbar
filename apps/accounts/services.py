@@ -21,18 +21,33 @@ def email_taken(email: str) -> bool:
 
 
 @transaction.atomic
-def register_user(*, email: str, password: str, role: str = User.Role.PLAYER, **profile) -> User:
+def register_user(
+    *,
+    email: str,
+    password: str,
+    role: str = User.Role.PLAYER,
+    referral_code: str = "",
+    **profile,
+) -> User:
     if role not in SELF_SERVICE_ROLES:
         raise AccountError("Ce rôle est attribué par l'administrateur.")
     if email_taken(email):
         raise AccountError("Un compte existe déjà avec cet email.")
-    return User.objects.create_user(
+    user = User.objects.create_user(
         email=email.strip().lower(),
         password=password,
         role=role,
         accepted_terms_at=timezone.now(),
         **profile,
     )
+    if referral_code.strip():
+        from apps.loyalty.services import LoyaltyError, attach_referral
+
+        try:
+            attach_referral(user, referral_code)
+        except LoyaltyError as exc:
+            raise AccountError(str(exc)) from exc
+    return user
 
 
 @transaction.atomic

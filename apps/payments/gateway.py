@@ -259,3 +259,21 @@ def set_cancel_at_period_end(subscription_id: str, cancel: bool) -> None:
         stripe.Subscription.modify(subscription_id, api_key=_api_key(), cancel_at_period_end=cancel)
     except stripe.StripeError as exc:
         raise PaymentGatewayError(_error_label(exc)) from exc
+
+
+def credit_customer_balance(
+    *, customer_id: str, amount_cents: int, reference: str, description: str
+) -> str:
+    """Crédit sur le solde client Stripe : déduit automatiquement de la prochaine facture."""
+    try:
+        txn = stripe.Customer.create_balance_transaction(
+            customer_id,
+            api_key=_api_key(),
+            idempotency_key=f"chessbar-credit-{reference}",
+            amount=-amount_cents,  # négatif = crédit en faveur du client
+            currency="eur",
+            description=description,
+        )
+    except stripe.StripeError as exc:
+        raise PaymentGatewayError(_error_label(exc)) from exc
+    return txn.id

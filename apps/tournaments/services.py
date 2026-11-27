@@ -6,7 +6,7 @@ from django.db import transaction
 
 from .models import Game, Registration, Round, Tournament
 from .pairing import SwissPlayer, round_robin_schedule, swiss_pairings
-from .signals import game_result_recorded, registration_cancelled
+from .signals import game_result_recorded, registration_cancelled, tournament_finished
 
 
 class TournamentError(Exception):
@@ -177,6 +177,7 @@ def record_result(game: Game, result: str) -> Game:
     if all_done and last_round:
         tournament.status = Tournament.Status.FINISHED
         tournament.save(update_fields=["status", "updated_at"])
+        tournament_finished.send(sender=Tournament, tournament=tournament)
     return game
 
 
