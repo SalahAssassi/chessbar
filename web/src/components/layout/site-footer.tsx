@@ -1,0 +1,40 @@
+import Link from "next/link";
+
+import { Logo } from "./logo";
+
+const LINKS = [
+  { href: "/devenir-partenaire", label: "Devenir bar partenaire" },
+  { href: "/devenir-organisateur", label: "Devenir organisateur" },
+  { href: "/mentions-legales", label: "Mentions légales" },
+  { href: "/cgu", label: "CGU / CGV" },
+  { href: "/confidentialite", label: "Confidentialité" },
+];
+
+export function SiteFooter() {
+  return (
+    <footer className="mt-16 border-t bg-card/40">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 md:flex-row md:items-start md:justify-between">
+        <div className="max-w-sm space-y-3">
+          <Logo />
+          <p className="text-sm text-muted-foreground">
+            Des tournois d&apos;échecs dans les bars et cafés partenaires, partout en Europe.
+          </p>
+        </div>
+        <nav aria-label="Liens utiles">
+          <ul className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+            {LINKS.map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} className="text-muted-foreground hover:text-foreground">
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+      <p className="border-t py-4 text-center text-xs text-muted-foreground">
+        © ChessBar — tous droits réservés
+      </p>
+    </footer>
+  );
+}

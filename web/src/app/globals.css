@@ -1,0 +1,135 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Thème sombre par défaut : la classe .dark est posée par next-themes sur <html>. */
+@custom-variant dark (&:is(.dark *));
+
+/* Charte « échiquier élégant » */
+@theme {
+  --color-ink: #0f1115;
+  --color-surface: #171a21;
+  --color-ivory: #f4efe6;
+  --color-walnut: #6b4f3a;
+  --color-brass: #c9a227;
+  --color-emerald: #2e7d5b;
+  --color-ruby: #b3261e;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter);
+  --font-heading: var(--font-playfair);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-link: var(--link);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+/* Thème clair : fond ivoire, texte encre */
+:root {
+  --radius: 0.625rem;
+  --background: #f4efe6;
+  --foreground: #0f1115;
+  --card: #fffdf8;
+  --card-foreground: #0f1115;
+  --popover: #fffdf8;
+  --popover-foreground: #0f1115;
+  --primary: #c9a227;
+  --primary-foreground: #0f1115;
+  --secondary: #6b4f3a;
+  --secondary-foreground: #f4efe6;
+  --muted: #e9e1d3;
+  --muted-foreground: #574f44;
+  --accent: #e9e1d3;
+  --accent-foreground: #0f1115;
+  --destructive: #b3261e;
+  --success: #24654a;
+  --link: #6b4f3a;
+  --border: #d6cab6;
+  --input: #cbbda6;
+  --ring: #a8861c;
+  --chess-square: rgb(107 79 58 / 0.06);
+}
+
+/* Thème sombre : fond encre, surfaces graphite, accent laiton */
+.dark {
+  --background: #0f1115;
+  --foreground: #f4efe6;
+  --card: #171a21;
+  --card-foreground: #f4efe6;
+  --popover: #171a21;
+  --popover-foreground: #f4efe6;
+  --primary: #c9a227;
+  --primary-foreground: #0f1115;
+  --secondary: #6b4f3a;
+  --secondary-foreground: #f4efe6;
+  --muted: #1f232c;
+  --muted-foreground: #b9b1a3;
+  --accent: #232834;
+  --accent-foreground: #f4efe6;
+  --destructive: #e0574f;
+  --success: #4fb388;
+  --link: #d9b740;
+  --border: #2b303b;
+  --input: #343a47;
+  --ring: #c9a227;
+  --chess-square: rgb(244 239 230 / 0.025);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading tracking-tight;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+}
+
+@utility bg-chess {
+  /* Motif d'échiquier discret en fond de page */
+  background-image: repeating-conic-gradient(var(--chess-square) 0 25%, transparent 0 50%);
+  background-size: 56px 56px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

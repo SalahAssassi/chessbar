@@ -114,6 +114,9 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "config.exceptions.api_exception_handler",
+    # Nombre de proxys de confiance devant l'API (nginx, serveur Next) : la limitation
+    # de débit utilise alors l'IP du visiteur transmise dans X-Forwarded-For.
+    "NUM_PROXIES": env.int("DRF_NUM_PROXIES", default=None),
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
