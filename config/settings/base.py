@@ -139,6 +139,14 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.venues.tasks.generate_monthly_invoices",
         "schedule": crontab(minute=0, hour=3, day_of_month=1),
     },
+    "tournament-reminders": {
+        "task": "apps.notifications.tasks.send_reminders",
+        "schedule": crontab(minute=0),  # toutes les heures
+    },
+    "scheduled-campaigns": {
+        "task": "apps.notifications.tasks.send_due_campaigns",
+        "schedule": 5 * 60,
+    },
     "expire-gift-subscriptions": {
         "task": "apps.ticketing.tasks.expire_gift_subscriptions",
         "schedule": 60 * 60,  # toutes les heures
@@ -147,6 +155,17 @@ CELERY_BEAT_SCHEDULE = {
 
 # URL du front (redirections Stripe, liens dans les emails)
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
+
+# --- Emails et push ---------------------------------------------------------------
+EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend")
+EMAIL_HOST = env("EMAIL_HOST", default="localhost")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="ChessBar <no-reply@chessbar.fr>")
+FCM_PROJECT_ID = env("FCM_PROJECT_ID", default="")
+FCM_SERVICE_ACCOUNT_JSON = env("FCM_SERVICE_ACCOUNT_JSON", default="")  # JSON ou base64
 
 # --- Vidéos (Cloudflare Stream, lecture par jeton signé) ---------------------------
 CLOUDFLARE_ACCOUNT_ID = env("CLOUDFLARE_ACCOUNT_ID", default="")

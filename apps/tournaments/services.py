@@ -6,7 +6,12 @@ from django.db import transaction
 
 from .models import Game, Registration, Round, Tournament
 from .pairing import SwissPlayer, round_robin_schedule, swiss_pairings
-from .signals import game_result_recorded, registration_cancelled, tournament_finished
+from .signals import (
+    game_result_recorded,
+    registration_cancelled,
+    registration_confirmed,
+    tournament_finished,
+)
 
 
 class TournamentError(Exception):
@@ -46,10 +51,14 @@ def register_player(
         existing.status = status
         existing.payment_method = payment_method
         existing.save(update_fields=["status", "payment_method"])
-        return existing
-    return Registration.objects.create(
-        tournament=tournament, player=player, status=status, payment_method=payment_method
-    )
+        registration = existing
+    else:
+        registration = Registration.objects.create(
+            tournament=tournament, player=player, status=status, payment_method=payment_method
+        )
+    if registration.status == Registration.Status.CONFIRMED:
+        registration_confirmed.send(sender=Registration, registration=registration)
+    return registration
 
 
 @transaction.atomic

@@ -24,6 +24,7 @@ from apps.tournaments.models import Registration, Tournament
 from apps.tournaments.services import TournamentError, register_player
 
 from .models import Subscription, SubscriptionPlan
+from .signals import subscription_ended
 
 logger = logging.getLogger(__name__)
 LOCAL_TZ = ZoneInfo(settings.TIME_ZONE)
@@ -154,11 +155,14 @@ def on_subscription_changed(obj: dict[str, Any]) -> None:
     items = (obj.get("items") or {}).get("data") or [{}]
     start = obj.get("current_period_start") or items[0].get("current_period_start")
     end = obj.get("current_period_end") or items[0].get("current_period_end")
+    was_canceled = subscription.status == Subscription.Status.CANCELED
     subscription.status = _STATUS_MAP.get(obj.get("status"), Subscription.Status.PAST_DUE)
     subscription.cancel_at_period_end = bool(obj.get("cancel_at_period_end"))
     subscription.current_period_start = _ts(start) or subscription.current_period_start
     subscription.current_period_end = _ts(end) or subscription.current_period_end
     subscription.save()
+    if subscription.status == Subscription.Status.CANCELED and not was_canceled:
+        subscription_ended.send(sender=Subscription, subscription=subscription)
 
 
 def on_checkout_completed(session: dict[str, Any]) -> None:
@@ -263,6 +267,13 @@ def gift_subscription(user, plan: SubscriptionPlan, months: int, note: str = "")
 
 def expire_gift_subscriptions() -> int:
     """Termine les abonnements offerts arrivés à échéance (Stripe gère les siens)."""
-    return Subscription.objects.filter(
+    expired = 0
+    due = Subscription.objects.filter(
         is_gift=True, status=Subscription.Status.ACTIVE, current_period_end__lte=timezone.now()
-    ).update(status=Subscription.Status.CANCELED, updated_at=timezone.now())
+    )
+    for subscription in due:
+        subscription.status = Subscription.Status.CANCELED
+        subscription.save(update_fields=["status", "updated_at"])
+        subscription_ended.send(sender=Subscription, subscription=subscription)
+        expired += 1
+    return expired

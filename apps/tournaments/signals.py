@@ -10,3 +10,7 @@ game_result_recorded = Signal()
 
 # Envoyé quand la dernière partie d'un tournoi est saisie. Argument : tournament.
 tournament_finished = Signal()
+
+# Envoyé quand une inscription devient confirmée (gratuit, ticket, abonnement ou carte).
+# Argument : registration.
+registration_confirmed = Signal()

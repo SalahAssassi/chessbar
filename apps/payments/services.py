@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from apps.tournaments.models import Registration, Tournament
 from apps.tournaments.services import TournamentError, register_player
+from apps.tournaments.signals import registration_confirmed
 
 from . import gateway
 from .models import CURRENCY, Payment, RevenueSplitRule, SaleType, StripeEvent, Transfer
@@ -355,6 +356,7 @@ def _fulfill_tournament_ticket(payment: Payment) -> None:
     registration.status = Registration.Status.CONFIRMED
     registration.payment_method = Registration.PaymentMethod.CARD
     registration.save(update_fields=["status", "payment_method"])
+    registration_confirmed.send(sender=Registration, registration=registration)
 
 
 _FULFILLERS: dict[str, Callable[[Payment], None]] = {
