@@ -1,6 +1,7 @@
 # Secrets
 .env
 *.env.local
+.env*.local
 
 # Python
 __pycache__/
@@ -8,7 +9,25 @@ __pycache__/
 .venv/
 venv/
 .ruff_cache/
-staticfiles/
-media/
-private_media/
+backend/staticfiles/
+backend/media/
+backend/private_media/
 *.sqlite3
+
+# Node
+node_modules/
+.next/
+out/
+dist/
+.expo/
+*.tsbuildinfo
+next-env.d.ts
+
+# Documents client (non publiés)
+docs/*.pdf
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
