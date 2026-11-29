@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 
+import { PushToggle } from "@/components/push-toggle";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { api, type Paginated } from "@/lib/api";
@@ -39,6 +40,7 @@ export default function NotificationsPage() {
           </Button>
         }
       />
+      <PushToggle />
       {inbox.isPending ? (
         <LoadingState rows={3} />
       ) : inbox.error ? (
