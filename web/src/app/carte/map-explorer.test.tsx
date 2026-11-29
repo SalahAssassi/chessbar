@@ -43,7 +43,13 @@ vi.mock("@/components/tournaments/tournament-card", () => ({
 
 const { MapExplorer } = await import("./map-explorer");
 
-function venue(slug: string, name: string, city: string, coords: [string, string] | null): Venue {
+function venue(
+  slug: string,
+  name: string,
+  city: string,
+  coords: [string, string] | null,
+  upcoming = 0,
+): Venue {
   return {
     id: slug.length,
     slug,
@@ -59,10 +65,11 @@ function venue(slug: string, name: string, city: string, coords: [string, string
     website: "",
     status: "active",
     photos: [],
+    upcoming_tournaments: upcoming,
   };
 }
 
-const FOU = venue("le-fou", "Le Fou", "Paris", ["48.860000", "2.350000"]);
+const FOU = venue("le-fou", "Le Fou", "Paris", ["48.860000", "2.350000"], 3);
 const TOUR = venue("la-tour", "La Tour", "Lyon", ["45.760000", "4.830000"]);
 const SANS_GPS = venue("sans-gps", "Sans GPS", "Paris", null);
 
@@ -127,7 +134,8 @@ describe("Carte des bars", () => {
 
     expect(await within(list()).findByText("Sans GPS")).toBeTruthy();
     expect(within(list()).getByText("3 bars partenaires")).toBeTruthy();
-    expect(within(list()).getByText(/pas encore sur la carte/)).toBeTruthy();
+    expect(within(list()).getByText(/aucun tournoi prévu · pas encore sur la carte/)).toBeTruthy();
+    expect(within(list()).getByText("Paris · 3 tournois à venir")).toBeTruthy();
     expect(calls("venues").map((p) => p.get("page"))).toEqual(["1", "2"]);
 
     const markers = within(screen.getByTestId("map")).getAllByRole("button");
@@ -221,8 +229,7 @@ describe("Carte des bars", () => {
     expect(await screen.findByText("Blitz du jeudi")).toBeTruthy();
     const query = calls("tournaments")[0];
     expect(query.get("venue__slug")).toBe("le-fou");
-    expect(query.get("status__in")).toBe("published,ongoing");
-    expect(new Date(query.get("starts_at__gte")!).getTime()).toBeLessThanOrEqual(Date.now());
+    expect(query.get("upcoming")).toBe("true");
 
     // Échap ferme le panneau et rend le focus au bar dans la liste
     await user.keyboard("{Escape}");

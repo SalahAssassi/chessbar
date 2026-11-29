@@ -139,3 +139,40 @@ class TournamentStatusInFilterTests(TestCase):
         )
         self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual([t["title"] for t in res.json()["results"]], ["A", "B"])
+
+
+class VenueListCountAndPrivacyTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("bar@test.fr", "x", role=User.Role.VENUE_OWNER)
+        self.venue = Venue.objects.create(
+            owner=self.owner, name="Le Fou", address="x", city="Paris", postal_code="75000",
+            status=Venue.Status.ACTIVE, siret="12345678901234", avg_spend_per_player_cents=900,
+        )  # fmt: skip
+        now = timezone.now()
+        for delta, status in [
+            (3, Tournament.Status.PUBLISHED),  # compte
+            (-1, Tournament.Status.ONGOING),  # commencé hier, en cours : compte
+            (-3, Tournament.Status.PUBLISHED),  # date passée : ne compte pas
+            (5, Tournament.Status.DRAFT),
+            (-7, Tournament.Status.FINISHED),
+            (8, Tournament.Status.CANCELLED),
+        ]:
+            Tournament.objects.create(
+                venue=self.venue, organizer=self.owner, title="T",
+                starts_at=now + timedelta(days=delta), status=status,
+            )  # fmt: skip
+
+    def test_list_counts_published_upcoming_and_ongoing_tournaments(self):
+        [row] = APIClient().get(URL).json()["results"]
+        self.assertEqual(row["upcoming_tournaments"], 2)
+
+    def test_public_list_hides_management_data(self):
+        [row] = APIClient().get(URL).json()["results"]
+        self.assertNotIn("siret", row)
+        self.assertNotIn("avg_spend_per_player_cents", row)
+
+    def test_owner_sees_management_data_in_list(self):
+        client = APIClient()
+        client.force_authenticate(self.owner)
+        [row] = client.get(URL).json()["results"]
+        self.assertEqual(row["avg_spend_per_player_cents"], 900)

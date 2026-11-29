@@ -6,7 +6,13 @@ import type { Tournament, Venue } from "@/lib/types";
 export type MapFilters = { city: string; from: string; to: string };
 
 /** Point affichable sur la carte : uniquement les bars géolocalisés. */
-export type MapPoint = { slug: string; name: string; latitude: number; longitude: number };
+export type MapPoint = {
+  slug: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  upcoming: number;
+};
 
 /** Message d'erreur des filtres, ou null s'ils sont valides. */
 export function filtersError({ from, to }: MapFilters): string | null {
@@ -40,16 +46,14 @@ export function toPoints(venues: Venue[]): MapPoint[] {
     const latitude = Number(v.latitude);
     const longitude = Number(v.longitude);
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
-    return [{ slug: v.slug, name: v.name, latitude, longitude }];
+    return [
+      { slug: v.slug, name: v.name, latitude, longitude, upcoming: v.upcoming_tournaments ?? 0 },
+    ];
   });
 }
 
-/** Prochains tournois : à partir de maintenant, publiés ou en cours, triés par date (API). */
-export function upcomingTournaments(slug: string, now: Date) {
-  const params = new URLSearchParams({
-    venue__slug: slug,
-    status__in: "published,ongoing",
-    starts_at__gte: now.toISOString(),
-  });
+/** Prochains tournois : en cours, ou publiés et pas encore commencés, triés par date (API). */
+export function upcomingTournaments(slug: string) {
+  const params = new URLSearchParams({ venue__slug: slug, upcoming: "true" });
   return api<Paginated<Tournament>>(`tournaments?${params}`);
 }

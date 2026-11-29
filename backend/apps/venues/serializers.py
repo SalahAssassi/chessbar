@@ -14,6 +14,9 @@ class VenuePhotoSerializer(serializers.ModelSerializer):
 class VenueSerializer(serializers.ModelSerializer):
     photos = VenuePhotoSerializer(many=True, read_only=True)
     cover = serializers.ImageField(required=False, allow_null=True, validators=[validate_image])
+    upcoming_tournaments = serializers.SerializerMethodField(
+        help_text="Tournois à venir (publiés ou en cours) : renseigné dans la liste uniquement."
+    )
 
     def validate_siret(self, value):
         value = value.replace(" ", "")
@@ -40,8 +43,12 @@ class VenueSerializer(serializers.ModelSerializer):
             "siret",
             "avg_spend_per_player_cents",
             "status",
+            "upcoming_tournaments",
         ]
         read_only_fields = ["slug", "status"]
+
+    def get_upcoming_tournaments(self, obj) -> int | None:
+        return getattr(obj, "upcoming_tournaments", None)
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

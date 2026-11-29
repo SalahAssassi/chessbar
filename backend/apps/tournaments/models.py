@@ -9,6 +9,17 @@ from apps.venues.models import Venue
 ROUND_ROBIN_MAX_PLAYERS = 8
 
 
+def upcoming_q(prefix: str = "") -> models.Q:
+    """Tournoi « à venir » : publié et pas encore commencé, ou en cours.
+
+    `prefix` permet de filtrer depuis un autre modèle (ex. "tournaments__").
+    """
+    status = Tournament.Status
+    return models.Q(
+        **{f"{prefix}status": status.PUBLISHED, f"{prefix}starts_at__gte": timezone.now()}
+    ) | models.Q(**{f"{prefix}status": status.ONGOING})
+
+
 class Tournament(models.Model):
     """Un tournoi organisé dans un bar partenaire. Chaque tournoi a son propre lieu."""
 

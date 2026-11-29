@@ -30,11 +30,9 @@ const VenueMap = dynamic(() => import("./venue-map"), {
 });
 
 function UpcomingTournaments({ venue }: { venue: Venue }) {
-  // « Maintenant » figé à l'ouverture du panneau : la clé de requête reste stable
-  const [now] = useState(() => new Date());
   const { data, isPending, error, refetch } = useQuery({
-    queryKey: ["venue-upcoming", venue.slug, now.toISOString()],
-    queryFn: () => upcomingTournaments(venue.slug, now),
+    queryKey: ["venue-upcoming", venue.slug],
+    queryFn: () => upcomingTournaments(venue.slug),
   });
   if (isPending) return <LoadingState rows={2} label="Chargement des tournois" />;
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
@@ -223,6 +221,7 @@ export function MapExplorer() {
                 {venues.map((venue) => {
                   const active = venue.slug === selected;
                   const geolocated = venue.latitude !== null && venue.longitude !== null;
+                  const upcoming = venue.upcoming_tournaments ?? 0;
                   return (
                     <li key={venue.slug}>
                       <button
@@ -242,13 +241,16 @@ export function MapExplorer() {
                           aria-hidden
                           className={cn(
                             "mt-0.5 size-5 shrink-0",
-                            geolocated ? "text-brass" : "text-muted-foreground",
+                            upcoming ? "text-brass" : "text-muted-foreground",
                           )}
                         />
                         <span>
                           <span className="block font-medium">{venue.name}</span>
                           <span className="block text-sm text-muted-foreground">
-                            {venue.city}
+                            {venue.city} ·{" "}
+                            {upcoming
+                              ? `${plural(upcoming, "tournoi")} à venir`
+                              : "aucun tournoi prévu"}
                             {geolocated ? "" : " · pas encore sur la carte"}
                           </span>
                         </span>

@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -9,6 +9,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.models import User
+from apps.tournaments.models import upcoming_q
 
 from . import billing, services
 from .filters import VenueFilter
@@ -60,7 +61,12 @@ class VenueViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = Venue.objects.prefetch_related("photos")
         if self.action == "list":
-            return qs.filter(status=Venue.Status.ACTIVE)
+            upcoming = Count("tournaments", filter=upcoming_q("tournaments__"))
+            return (
+                qs.filter(status=Venue.Status.ACTIVE)
+                .annotate(upcoming_tournaments=upcoming)
+                .order_by("name", "pk")
+            )
         user = self.request.user
         if user.is_authenticated and user.is_staff:
             return qs

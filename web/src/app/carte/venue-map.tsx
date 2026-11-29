@@ -68,7 +68,8 @@ const barLayer: LayerProps = {
   source: SOURCE,
   filter: ["!", ["has", "point_count"]],
   paint: {
-    "circle-color": "#c9a227",
+    // Laiton : au moins un tournoi à venir ; gris chaud : aucun
+    "circle-color": ["case", [">", ["get", "upcoming"], 0], "#c9a227", "#8a8172"],
     "circle-radius": 8,
     "circle-stroke-color": "#0f1115",
     "circle-stroke-width": 2,
@@ -94,7 +95,7 @@ export default function VenueMap({
       features: points.map((p) => ({
         type: "Feature",
         geometry: { type: "Point", coordinates: [p.longitude, p.latitude] },
-        properties: { slug: p.slug, name: p.name },
+        properties: { slug: p.slug, name: p.name, upcoming: p.upcoming },
       })),
     }),
     [points],

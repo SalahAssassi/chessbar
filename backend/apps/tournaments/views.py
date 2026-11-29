@@ -15,6 +15,7 @@ from apps.venues.serializers import OrganizerReportSerializer
 from apps.venues.views import REPORT_PARAMS, download, report_month
 
 from . import services
+from .filters import TournamentFilter
 from .models import Game, Registration, Tournament
 from .serializers import (
     MyRegistrationSerializer,
@@ -41,13 +42,7 @@ class TournamentViewSet(viewsets.ModelViewSet):
     serializer_class = TournamentSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
     lookup_field = "slug"
-    filterset_fields = {
-        "venue__city": ["exact", "iexact"],
-        "venue__slug": ["exact"],
-        "status": ["exact", "in"],
-        "venue_approved": ["exact"],
-        "starts_at": ["gte", "lte"],
-    }
+    filterset_class = TournamentFilter
 
     def get_queryset(self):
         qs = Tournament.objects.select_related("venue", "organizer", "season_final")
@@ -169,7 +164,7 @@ class TournamentViewSet(viewsets.ModelViewSet):
         detail=False,
         methods=["get"],
         permission_classes=[permissions.IsAuthenticated],
-        filterset_fields=[],
+        filterset_class=None,
     )
     def registrations(self, request):
         """Mes inscriptions (hors annulées), les plus récentes d'abord."""
@@ -190,7 +185,7 @@ class TournamentViewSet(viewsets.ModelViewSet):
         detail=False,
         methods=["get"],
         permission_classes=[permissions.IsAuthenticated],
-        filterset_fields=[],
+        filterset_class=None,
     )
     def organized(self, request):
         """Organisateur : mes tournois, tous statuts, les plus récents d'abord."""

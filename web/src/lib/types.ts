@@ -35,6 +35,8 @@ export type Venue = VenueRef & {
   website: string;
   status: "pending" | "active" | "suspended";
   photos: { id: number; image: string; position: number }[];
+  /** Tournois à venir (publiés ou en cours) : renseigné dans la liste des bars uniquement. */
+  upcoming_tournaments?: number | null;
 };
 
 export type TournamentStatus = "draft" | "published" | "ongoing" | "finished" | "cancelled";
