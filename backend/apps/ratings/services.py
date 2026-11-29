@@ -10,7 +10,7 @@ from django.db.models import Count, F, Q
 
 from apps.tournaments.models import Game
 
-from .models import DEFAULT_RATING, PlayerRating, RatingChange, Season
+from .models import DEFAULT_RATING, PlayerRating, RatingChange, Season, TournamentWeather
 
 LOCAL_TZ = ZoneInfo(settings.TIME_ZONE)
 SCORES = {
@@ -171,6 +171,13 @@ def player_stats(user) -> dict:
         opponent = type(user).objects.get(pk=frequent["opponent"])
         frequent_opponent = {"name": opponent.public_name, "games": frequent["games"]}
 
+    # Résultats selon la météo au bar le jour du tournoi (cahier des charges : « météo »)
+    by_weather = []
+    for category, label in TournamentWeather.Category.choices:
+        row = summary(changes.filter(game__round__tournament__weather__category=category))
+        if row["games"]:
+            by_weather.append({"category": category, "label": label, **row})
+
     history = [
         {"played_at": c.played_at, "rating": c.rating_after}
         for c in changes.order_by("-played_at", "-pk")[:50]
@@ -190,5 +197,6 @@ def player_stats(user) -> dict:
             else None
         ),
         "most_frequent_opponent": frequent_opponent,
+        "by_weather": by_weather,
         "history": history,
     }

@@ -174,6 +174,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.ticketing.tasks.expire_gift_subscriptions",
         "schedule": 60 * 60,  # toutes les heures
     },
+    "tournament-weather-backfill": {
+        "task": "apps.ratings.tasks.backfill_weather",
+        "schedule": crontab(minute=30, hour=4),  # tous les jours à 4 h 30
+    },
 }
 
 # URL du front (redirections Stripe, liens dans les emails)
@@ -188,6 +192,9 @@ EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="ChessBar <no-reply@chessbar.fr>")
 FCM_PROJECT_ID = env("FCM_PROJECT_ID", default="")
+# Météo des tournois (Open-Meteo) : clé obligatoire pour un usage commercial
+OPEN_METEO_API_KEY = env("OPEN_METEO_API_KEY", default="")
+WEATHER_ENABLED = env.bool("WEATHER_ENABLED", default=True)
 FCM_SERVICE_ACCOUNT_JSON = env("FCM_SERVICE_ACCOUNT_JSON", default="")  # JSON ou base64
 
 # --- Vidéos (Cloudflare Stream, lecture par jeton signé) ---------------------------

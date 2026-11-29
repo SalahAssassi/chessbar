@@ -82,3 +82,30 @@ class RatingChange(models.Model):
     @property
     def delta(self) -> int:
         return self.rating_after - self.rating_before
+
+
+class TournamentWeather(models.Model):
+    """Météo au bar à l'heure du tournoi (Open-Meteo) : sert aux statistiques des joueurs."""
+
+    class Category(models.TextChoices):
+        SUNNY = "sunny", "Ensoleillé"
+        CLOUDY = "cloudy", "Nuageux"
+        FOG = "fog", "Brouillard"
+        RAIN = "rain", "Pluie"
+        SNOW = "snow", "Neige"
+        STORM = "storm", "Orage"
+
+    tournament = models.OneToOneField(
+        "tournaments.Tournament", on_delete=models.CASCADE, related_name="weather"
+    )
+    weather_code = models.PositiveSmallIntegerField("code météo (WMO)")
+    category = models.CharField("temps", max_length=10, choices=Category.choices)
+    temperature_c = models.DecimalField("température (°C)", max_digits=4, decimal_places=1)
+    fetched_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "météo du tournoi"
+        verbose_name_plural = "météo des tournois"
+
+    def __str__(self):
+        return f"{self.get_category_display()}, {self.temperature_c} °C"

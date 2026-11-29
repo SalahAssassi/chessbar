@@ -1,6 +1,6 @@
 from django.contrib import admin, messages
 
-from .models import PlayerRating, RatingChange, Season
+from .models import PlayerRating, RatingChange, Season, TournamentWeather
 
 
 @admin.register(Season)
@@ -39,4 +39,14 @@ class RatingChangeAdmin(admin.ModelAdmin):
         return False
 
     def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(TournamentWeather)
+class TournamentWeatherAdmin(admin.ModelAdmin):
+    list_display = ("tournament", "category", "temperature_c", "fetched_at")
+    list_filter = ("category",)
+    readonly_fields = ("tournament", "weather_code", "category", "temperature_c", "fetched_at")
+
+    def has_add_permission(self, request):
         return False

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import PlayerRating, Season
+from .models import PlayerRating, Season, TournamentWeather
 
 
 class SeasonSerializer(serializers.ModelSerializer):
@@ -30,6 +30,11 @@ class _Summary(serializers.Serializer):
     win_rate = serializers.FloatField()
 
 
+class _WeatherSummary(_Summary):
+    category = serializers.ChoiceField(choices=TournamentWeather.Category.choices)
+    label = serializers.CharField()
+
+
 class _Opponent(serializers.Serializer):
     name = serializers.CharField()
     rating = serializers.IntegerField(required=False)
@@ -52,4 +57,5 @@ class PlayerStatsSerializer(serializers.Serializer):
     tournaments = serializers.IntegerField()
     strongest_win = _Opponent(allow_null=True)
     most_frequent_opponent = _Opponent(allow_null=True)
+    by_weather = _WeatherSummary(many=True)
     history = _HistoryPoint(many=True)

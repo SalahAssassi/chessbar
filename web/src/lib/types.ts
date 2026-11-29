@@ -203,6 +203,8 @@ export type Summary = {
   win_rate: number;
 };
 
+export type WeatherCategory = "sunny" | "cloudy" | "fog" | "rain" | "snow" | "storm";
+
 export type PlayerStats = {
   name: string;
   public_id: string;
@@ -214,6 +216,8 @@ export type PlayerStats = {
   tournaments: number;
   strongest_win: { name: string; rating: number } | null;
   most_frequent_opponent: { name: string; games: number } | null;
+  /** Résultats selon la météo au bar le jour du tournoi. */
+  by_weather: (Summary & { category: WeatherCategory; label: string })[];
   history: { played_at: string; rating: number }[];
 };
 

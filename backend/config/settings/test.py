@@ -10,6 +10,7 @@ EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
+WEATHER_ENABLED = False  # aucun appel réseau à Open-Meteo pendant les tests
 STRIPE_SECRET_KEY = "sk_test_dummy"
 STRIPE_WEBHOOK_SECRET = "whsec_test_dummy"
 MEDIA_ROOT = tempfile.mkdtemp(prefix="chessbar-media-")
