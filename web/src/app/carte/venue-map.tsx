@@ -4,7 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 
 import { type GeoJSONSource, setWorkerUrl } from "maplibre-gl";
 import { useTheme } from "next-themes";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import Map, {
   Layer,
   type LayerProps,
@@ -14,7 +14,7 @@ import Map, {
   Source,
 } from "react-map-gl/maplibre";
 
-import type { VenuePin } from "@/lib/types";
+import type { MapPoint } from "./data";
 
 // Worker copié dans public/ par scripts/copy-maplibre-worker.mjs
 setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
@@ -26,6 +26,21 @@ const STYLES = {
   light: "https://tiles.openfreemap.org/styles/positron",
 };
 const SOURCE = "bars";
+
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
+/** Mouvement réduit demandé par le système : la caméra saute au lieu de voler. */
+function useReducedMotion() {
+  return useSyncExternalStore(
+    (notify) => {
+      const query = window.matchMedia(REDUCED_MOTION);
+      query.addEventListener("change", notify);
+      return () => query.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(REDUCED_MOTION).matches,
+    () => true,
+  );
+}
 
 const clusters: LayerProps = {
   id: "clusters",
@@ -47,13 +62,13 @@ const clusterCount: LayerProps = {
   layout: { "text-field": "{point_count_abbreviated}", "text-size": 13 },
   paint: { "text-color": "#f4efe6" },
 };
-const points: LayerProps = {
+const barLayer: LayerProps = {
   id: "bars",
   type: "circle",
   source: SOURCE,
   filter: ["!", ["has", "point_count"]],
   paint: {
-    "circle-color": ["case", [">", ["get", "upcoming"], 0], "#c9a227", "#8a8172"],
+    "circle-color": "#c9a227",
     "circle-radius": 8,
     "circle-stroke-color": "#0f1115",
     "circle-stroke-width": 2,
@@ -61,27 +76,28 @@ const points: LayerProps = {
 };
 
 export default function VenueMap({
-  venues,
+  points,
   selected,
   onSelect,
 }: {
-  venues: VenuePin[];
+  points: MapPoint[];
   selected: string | null;
   onSelect: (slug: string) => void;
 }) {
   const map = useRef<MapRef>(null);
   const { resolvedTheme } = useTheme();
+  const reducedMotion = useReducedMotion();
 
   const geojson = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
     () => ({
       type: "FeatureCollection",
-      features: venues.map((v) => ({
+      features: points.map((p) => ({
         type: "Feature",
-        geometry: { type: "Point", coordinates: [v.longitude, v.latitude] },
-        properties: { slug: v.slug, name: v.name, upcoming: v.upcoming_tournaments },
+        geometry: { type: "Point", coordinates: [p.longitude, p.latitude] },
+        properties: { slug: p.slug, name: p.name },
       })),
     }),
-    [venues],
+    [points],
   );
 
   const highlight = useMemo<LayerProps>(
@@ -102,15 +118,15 @@ export default function VenueMap({
 
   // Le bar choisi dans la liste est centré sur la carte
   useEffect(() => {
-    const venue = venues.find((v) => v.slug === selected);
-    if (venue && map.current) {
+    const point = points.find((p) => p.slug === selected);
+    if (point && map.current) {
       map.current.flyTo({
-        center: [venue.longitude, venue.latitude],
+        center: [point.longitude, point.latitude],
         zoom: Math.max(map.current.getZoom(), 12),
-        duration: 900,
+        duration: reducedMotion ? 0 : 900,
       });
     }
-  }, [selected, venues]);
+  }, [selected, points, reducedMotion]);
 
   async function onClick(event: MapLayerMouseEvent) {
     const feature = event.features?.[0];
@@ -119,7 +135,7 @@ export default function VenueMap({
       const source = map.current.getSource(SOURCE) as GeoJSONSource;
       const zoom = await source.getClusterExpansionZoom(feature.properties.cluster_id);
       const [lng, lat] = (feature.geometry as GeoJSON.Point).coordinates;
-      map.current.easeTo({ center: [lng, lat], zoom, duration: 600 });
+      map.current.easeTo({ center: [lng, lat], zoom, duration: reducedMotion ? 0 : 600 });
       return;
     }
     onSelect(String(feature.properties?.slug));
@@ -134,7 +150,7 @@ export default function VenueMap({
       interactiveLayerIds={["clusters", "bars"]}
       onClick={onClick}
       cursor="pointer"
-      attributionControl={{ compact: true }}
+      attributionControl={{ compact: false }}
       style={{ width: "100%", height: "100%" }}
     >
       <NavigationControl position="top-right" showCompass={false} />
@@ -148,7 +164,7 @@ export default function VenueMap({
       >
         <Layer {...clusters} />
         <Layer {...clusterCount} />
-        <Layer {...points} />
+        <Layer {...barLayer} />
         <Layer {...highlight} />
       </Source>
     </Map>

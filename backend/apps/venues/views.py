@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from apps.accounts.models import User
 
 from . import billing, services
+from .filters import VenueFilter
 from .models import Venue, VenueInvoice
 from .serializers import (
     VenueInvoiceSerializer,
@@ -54,7 +55,7 @@ class VenueViewSet(viewsets.ModelViewSet):
     serializer_class = VenueSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsOwnerOrReadOnly]
     lookup_field = "slug"
-    filterset_fields = ["city"]
+    filterset_class = VenueFilter
 
     def get_queryset(self):
         qs = Venue.objects.prefetch_related("photos")
@@ -85,7 +86,7 @@ class VenueViewSet(viewsets.ModelViewSet):
         methods=["get"],
         permission_classes=[permissions.IsAuthenticated],
         pagination_class=None,
-        filterset_fields=[],
+        filterset_class=None,
     )
     def mine(self, request):
         """Bar partenaire : mes fiches, tous statuts (y compris en attente de validation)."""
@@ -100,7 +101,7 @@ class VenueViewSet(viewsets.ModelViewSet):
         methods=["get"],
         permission_classes=[permissions.AllowAny],
         pagination_class=None,
-        filterset_fields=[],
+        filterset_class=None,
     )
     def map(self, request):
         """Carte publique : tous les bars actifs géolocalisés (sans pagination)."""
@@ -125,7 +126,12 @@ class VenueViewSet(viewsets.ModelViewSet):
         return Response(VenueReportSerializer(report).data)
 
     @extend_schema(responses={200: VenueInvoiceSerializer(many=True)})
-    @action(detail=True, methods=["get"], permission_classes=[permissions.IsAuthenticated])
+    @action(
+        detail=True,
+        methods=["get"],
+        permission_classes=[permissions.IsAuthenticated],
+        filterset_class=None,
+    )
     def invoices(self, request, slug=None):
         venue = self._owned()
         invoices = VenueInvoice.objects.filter(venue=venue)

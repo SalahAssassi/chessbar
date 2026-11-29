@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { MapPinIcon, XIcon } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { TournamentCard } from "@/components/tournaments/tournament-card";
@@ -11,10 +11,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, type Paginated } from "@/lib/api";
 import { plural } from "@/lib/format";
-import type { Tournament, VenuePin } from "@/lib/types";
+import type { Venue } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+import {
+  fetchAllVenues,
+  filtersError,
+  type MapFilters,
+  toPoints,
+  upcomingTournaments,
+} from "./data";
 
 // MapLibre manipule le DOM du navigateur : chargé uniquement côté client
 const VenueMap = dynamic(() => import("./venue-map"), {
@@ -22,48 +29,20 @@ const VenueMap = dynamic(() => import("./venue-map"), {
   loading: () => <Skeleton className="size-full rounded-none" />,
 });
 
-const PERIODS = [
-  { value: "", label: "Toutes les dates" },
-  { value: "7", label: "7 prochains jours" },
-  { value: "30", label: "30 prochains jours" },
-] as const;
-
-function mapQuery(city: string, days: string) {
-  const params = new URLSearchParams();
-  if (city.trim()) params.set("city", city.trim());
-  if (days) {
-    const end = new Date();
-    end.setDate(end.getDate() + Number(days));
-    params.set("date_to", end.toISOString());
-  }
-  const query = params.toString();
-  return query ? `venues/map?${query}` : "venues/map";
-}
-
-function UpcomingTournaments({ venue, days }: { venue: VenuePin; days: string }) {
+function UpcomingTournaments({ venue }: { venue: Venue }) {
+  // « Maintenant » figé à l'ouverture du panneau : la clé de requête reste stable
+  const [now] = useState(() => new Date());
   const { data, isPending, error, refetch } = useQuery({
-    queryKey: ["venue-tournaments", venue.slug, days],
-    queryFn: () => {
-      const params = new URLSearchParams({
-        venue__slug: venue.slug,
-        status: "published",
-        starts_at__gte: new Date().toISOString(),
-      });
-      if (days) {
-        const end = new Date();
-        end.setDate(end.getDate() + Number(days));
-        params.set("starts_at__lte", end.toISOString());
-      }
-      return api<Paginated<Tournament>>(`tournaments?${params}`);
-    },
+    queryKey: ["venue-upcoming", venue.slug, now.toISOString()],
+    queryFn: () => upcomingTournaments(venue.slug, now),
   });
   if (isPending) return <LoadingState rows={2} label="Chargement des tournois" />;
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (!data.results.length) {
     return (
       <EmptyState
-        title="Aucun tournoi prévu"
-        description="Ce bar n'a pas encore de tournoi ouvert sur cette période."
+        title="Aucun tournoi à venir"
+        description="Ce bar n'a pas encore de tournoi prévu. Reviens bientôt !"
       />
     );
   }
@@ -78,17 +57,83 @@ function UpcomingTournaments({ venue, days }: { venue: VenuePin; days: string })
   );
 }
 
+/** Bar choisi : panneau latéral sur ordinateur, panneau en bas d'écran sur mobile. */
+function VenuePanel({ venue, onClose }: { venue: Venue; onClose: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, [venue.slug]);
+  const geolocated = venue.latitude !== null && venue.longitude !== null;
+
+  return (
+    <section
+      aria-labelledby="bar-choisi"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose();
+      }}
+      className={cn(
+        // Mobile : bottom sheet au-dessus de la carte
+        "fixed inset-x-0 bottom-0 z-30 max-h-[65dvh] space-y-4 overflow-y-auto rounded-t-2xl border-t bg-background p-4 shadow-2xl",
+        // Ordinateur : panneau dans la colonne latérale
+        "lg:static lg:z-auto lg:max-h-none lg:flex-1 lg:rounded-none lg:border-t-0 lg:shadow-none",
+      )}
+    >
+      <div aria-hidden className="mx-auto h-1.5 w-12 rounded-full bg-muted lg:hidden" />
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 id="bar-choisi" ref={heading} tabIndex={-1} className="text-2xl outline-none">
+            {venue.name}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {venue.address}, {venue.city}
+          </p>
+          {!geolocated ? (
+            <p className="text-sm text-muted-foreground">Position non renseignée sur la carte.</p>
+          ) : null}
+        </div>
+        <Button variant="ghost" size="icon" aria-label="Fermer la fiche du bar" onClick={onClose}>
+          <XIcon />
+        </Button>
+      </div>
+      <h3 className="font-heading text-lg">Prochains tournois</h3>
+      <UpcomingTournaments venue={venue} />
+    </section>
+  );
+}
+
 export function MapExplorer() {
   const [city, setCity] = useState("");
-  const [days, setDays] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
+  const items = useRef(new Map<string, HTMLButtonElement>());
+  const returnFocus = useRef<string | null>(null);
+
+  // La ville est saisie au clavier : on attend la fin de la frappe avant de requêter
+  const deferredCity = useDeferredValue(city);
+  const filters: MapFilters = { city: deferredCity.trim(), from, to };
+  const invalid = filtersError(filters);
   const { data, isPending, error, refetch } = useQuery({
-    queryKey: ["venue-map", city.trim().toLowerCase(), days],
-    queryFn: () => api<VenuePin[]>(mapQuery(city, days)),
+    queryKey: ["venues-all", filters.city.toLowerCase(), from, to],
+    queryFn: () => fetchAllVenues(filters),
+    enabled: !invalid,
     placeholderData: (previous) => previous,
   });
   const venues = useMemo(() => data ?? [], [data]);
+  const points = useMemo(() => toPoints(venues), [venues]);
   const current = venues.find((v) => v.slug === selected) ?? null;
+
+  // À la fermeture du panneau, le focus revient sur le bar dans la liste
+  useEffect(() => {
+    if (current || !returnFocus.current) return;
+    items.current.get(returnFocus.current)?.focus();
+    returnFocus.current = null;
+  }, [current]);
+
+  function close() {
+    returnFocus.current = selected;
+    setSelected(null);
+  }
 
   return (
     <div className="grid min-h-[calc(100dvh-4rem)] lg:grid-cols-[380px_1fr]">
@@ -109,97 +154,119 @@ export function MapExplorer() {
               autoComplete="address-level2"
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="periode">Tournois</Label>
-            <select
-              id="periode"
-              value={days}
-              onChange={(e) => setDays(e.target.value)}
-              className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm"
+          <fieldset className="grid grid-cols-2 gap-3">
+            <legend className="mb-1.5 text-sm font-medium">Tournois entre le</legend>
+            <div className="space-y-1.5">
+              <Label htmlFor="du" className="text-muted-foreground">
+                Du
+              </Label>
+              <Input id="du" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="au" className="text-muted-foreground">
+                Au
+              </Label>
+              <Input
+                id="au"
+                type="date"
+                value={to}
+                min={from || undefined}
+                onChange={(e) => setTo(e.target.value)}
+                aria-invalid={invalid ? true : undefined}
+                aria-describedby={invalid ? "periode-erreur" : undefined}
+              />
+            </div>
+          </fieldset>
+          {invalid ? (
+            <p id="periode-erreur" role="alert" className="text-sm text-destructive">
+              {invalid}
+            </p>
+          ) : null}
+          {city || from || to ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="justify-self-start"
+              onClick={() => {
+                setCity("");
+                setFrom("");
+                setTo("");
+              }}
             >
-              {PERIODS.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </div>
+              Effacer les filtres
+            </Button>
+          ) : null}
         </form>
 
-        {current ? (
-          <section aria-labelledby="bar-choisi" className="flex-1 space-y-4 overflow-y-auto p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h2 id="bar-choisi" className="text-2xl">
-                  {current.name}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {current.address}, {current.city}
-                </p>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Revenir à la liste des bars"
-                onClick={() => setSelected(null)}
-              >
-                <XIcon />
-              </Button>
-            </div>
-            <h3 className="font-heading text-lg">Prochains tournois</h3>
-            <UpcomingTournaments venue={current} days={days} />
-          </section>
-        ) : (
-          <section aria-label="Liste des bars" className="flex-1 overflow-y-auto p-4">
-            {isPending ? (
-              <LoadingState rows={4} label="Chargement des bars" />
-            ) : error ? (
-              <ErrorState error={error} onRetry={() => refetch()} />
-            ) : !venues.length ? (
-              <EmptyState
-                title="Aucun bar trouvé"
-                description="Essaie une autre ville ou une période plus large."
-              />
-            ) : (
-              <>
-                <p className="mb-3 text-sm text-muted-foreground" aria-live="polite">
-                  {plural(venues.length, "bar partenaire", "bars partenaires")}
-                </p>
-                <ul className="space-y-2">
-                  {venues.map((venue) => (
+        {current ? <VenuePanel key={current.slug} venue={current} onClose={close} /> : null}
+
+        <section
+          aria-label="Liste des bars"
+          className={cn("flex-1 overflow-y-auto p-4", current && "lg:hidden")}
+        >
+          {isPending && !invalid ? (
+            <LoadingState rows={4} label="Chargement des bars" />
+          ) : error ? (
+            <ErrorState error={error} onRetry={() => refetch()} />
+          ) : !venues.length ? (
+            <EmptyState
+              title="Aucun bar trouvé"
+              description="Essaie une autre ville ou une période plus large."
+            />
+          ) : (
+            <>
+              <p className="mb-3 text-sm text-muted-foreground" aria-live="polite">
+                {plural(venues.length, "bar partenaire", "bars partenaires")}
+              </p>
+              <ul className="space-y-2">
+                {venues.map((venue) => {
+                  const active = venue.slug === selected;
+                  const geolocated = venue.latitude !== null && venue.longitude !== null;
+                  return (
                     <li key={venue.slug}>
                       <button
                         type="button"
+                        ref={(el) => {
+                          if (el) items.current.set(venue.slug, el);
+                          else items.current.delete(venue.slug);
+                        }}
+                        aria-pressed={active}
                         onClick={() => setSelected(venue.slug)}
-                        className="flex w-full items-start gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:border-brass"
+                        className={cn(
+                          "flex w-full items-start gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:border-brass focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                          active && "border-brass",
+                        )}
                       >
                         <MapPinIcon
                           aria-hidden
                           className={cn(
                             "mt-0.5 size-5 shrink-0",
-                            venue.upcoming_tournaments ? "text-brass" : "text-muted-foreground",
+                            geolocated ? "text-brass" : "text-muted-foreground",
                           )}
                         />
                         <span>
                           <span className="block font-medium">{venue.name}</span>
                           <span className="block text-sm text-muted-foreground">
-                            {venue.city} ·{" "}
-                            {venue.upcoming_tournaments
-                              ? plural(venue.upcoming_tournaments, "tournoi") + " à venir"
-                              : "aucun tournoi prévu"}
+                            {venue.city}
+                            {geolocated ? "" : " · pas encore sur la carte"}
                           </span>
                         </span>
                       </button>
                     </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </section>
-        )}
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </section>
       </aside>
-      <div className="order-1 h-[55dvh] lg:order-2 lg:h-auto" aria-hidden>
-        <VenueMap venues={venues} selected={selected} onSelect={setSelected} />
+      <div
+        role="region"
+        aria-label="Carte des bars partenaires (la liste propose les mêmes bars)"
+        className="order-1 h-[55dvh] lg:order-2 lg:h-auto"
+      >
+        <VenueMap points={points} selected={selected} onSelect={setSelected} />
       </div>
     </div>
   );

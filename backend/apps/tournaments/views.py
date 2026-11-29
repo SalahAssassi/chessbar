@@ -44,7 +44,7 @@ class TournamentViewSet(viewsets.ModelViewSet):
     filterset_fields = {
         "venue__city": ["exact", "iexact"],
         "venue__slug": ["exact"],
-        "status": ["exact"],
+        "status": ["exact", "in"],
         "venue_approved": ["exact"],
         "starts_at": ["gte", "lte"],
     }
