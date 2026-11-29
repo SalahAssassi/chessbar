@@ -25,6 +25,7 @@ export default function LegalNoticePage() {
         <Row label="Directeur de la publication" value={LEGAL.director} />
         <Row label="Contact" value={LEGAL.email} />
         <Row label="Hébergeur" value={LEGAL.host} />
+        <Row label="Médiateur de la consommation" value={LEGAL.mediator} />
         <Row
           label="Paiements"
           value="Stripe Payments Europe Ltd. — les données de carte ne transitent jamais par nos serveurs."

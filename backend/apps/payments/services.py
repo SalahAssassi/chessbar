@@ -389,14 +389,19 @@ _HANDLERS: dict[str, Callable[[dict[str, Any]], None]] = {
 }
 
 
-def flag_refund_after_unregister(registration) -> None:
+def flag_refund_after_unregister(registration, tournament_cancelled: bool = False) -> None:
     payment = (
         Payment.objects.select_for_update()
         .filter(registration=registration, status=Payment.Status.PAID)
         .first()
     )
     if payment:
-        _flag(payment, "Désinscription après paiement : remboursement à décider.")
+        _flag(
+            payment,
+            "Tournoi annulé : remboursement dû au joueur."
+            if tournament_cancelled
+            else "Désinscription après paiement : remboursement à décider.",
+        )
 
 
 def record_paid_invoice(user, *, sale_type: str, amount_cents: int, invoice_id: str, **links):

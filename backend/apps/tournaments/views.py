@@ -69,11 +69,16 @@ class TournamentViewSet(viewsets.ModelViewSet):
             raise PermissionDenied("Tu n'es pas l'organisateur de ce tournoi.")
         serializer.save()
 
-    def perform_destroy(self, instance):
-        if not _is_manager(self.request.user, instance):
+    def destroy(self, request, *args, **kwargs):
+        """Annule le tournoi (on ne supprime pas) et rend leurs places aux inscrits."""
+        instance = self.get_object()
+        if not _is_manager(request.user, instance):
             raise PermissionDenied("Tu n'es pas l'organisateur de ce tournoi.")
-        instance.status = Tournament.Status.CANCELLED  # on annule, on ne supprime pas
-        instance.save(update_fields=["status", "updated_at"])
+        try:
+            services.cancel_tournament(instance)
+        except services.TournamentError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     def _run(self, fn, *args, ok_status=status.HTTP_200_OK, payload=None):
         try:

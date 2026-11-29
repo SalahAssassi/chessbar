@@ -38,6 +38,7 @@ class Notification(models.Model):
         SUBSCRIPTION_ENDED = "subscription_ended", "Abonnement terminé"
         CAMPAIGN = "campaign", "Actualité / promotion"
         QUALIFICATION = "qualification", "Qualification en phase finale"
+        TOURNAMENT_CANCELLED = "tournament_cancelled", "Tournoi annulé"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"

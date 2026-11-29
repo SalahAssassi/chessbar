@@ -115,6 +115,28 @@ def registration_confirmed(registration: Registration) -> None:
     )
 
 
+CANCELLATION_OUTCOME = {
+    Registration.PaymentMethod.TICKET: "Ton ticket a été rendu à ton solde.",
+    Registration.PaymentMethod.SUBSCRIPTION: "Ce tournoi ne compte plus dans ton abonnement.",
+    Registration.PaymentMethod.CARD: "Ton paiement va être remboursé sur ta carte.",
+}
+
+
+def tournament_cancelled(registration: Registration, previous_status: str) -> None:
+    if previous_status != Registration.Status.CONFIRMED:
+        return  # paiement jamais abouti : rien à annoncer
+    t = registration.tournament
+    outcome = CANCELLATION_OUTCOME.get(registration.payment_method, "")
+    notify(
+        registration.player,
+        kind=Notification.Kind.TOURNAMENT_CANCELLED,
+        title=f"Tournoi annulé : {t.title}",
+        body=f"Le tournoi du {_when(t.starts_at)} au {t.venue.name} est annulé. {outcome}".strip(),
+        url="tournois",
+        dedupe_key=f"tournament-cancelled:{registration.pk}",
+    )
+
+
 def send_reminders() -> int:
     """Rappel unique aux inscrits des tournois qui commencent dans les 24 heures."""
     now = timezone.now()

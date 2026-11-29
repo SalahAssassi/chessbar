@@ -249,12 +249,44 @@ def approve_by_venue(tournament: Tournament, user) -> Tournament:
     return tournament
 
 
+@transaction.atomic
 def reject_by_venue(tournament: Tournament, user) -> Tournament:
     if not venue_approves(user, tournament.venue):
         raise TournamentError("Seul le bar qui accueille le tournoi peut le refuser.")
     if tournament.status not in {Tournament.Status.DRAFT, Tournament.Status.PUBLISHED}:
         raise TournamentError("Ce tournoi a déjà commencé.")
+    tournament = cancel_tournament(tournament)
     tournament.venue_approved = False
+    tournament.save(update_fields=["venue_approved", "updated_at"])
+    return tournament
+
+
+# --- Annulation ----------------------------------------------------------------------------
+@transaction.atomic
+def cancel_tournament(tournament: Tournament) -> Tournament:
+    """Annule le tournoi et toutes ses inscriptions : tickets rendus, quota d'abonnement
+    libéré, paiements par carte signalés pour remboursement, joueurs prévenus."""
+    tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
+    if tournament.status == Tournament.Status.FINISHED:
+        raise TournamentError("Ce tournoi est terminé : il ne peut plus être annulé.")
+    if tournament.status == Tournament.Status.CANCELLED:
+        return tournament
     tournament.status = Tournament.Status.CANCELLED
-    tournament.save(update_fields=["venue_approved", "status", "updated_at"])
+    tournament.save(update_fields=["status", "updated_at"])
+    active = (
+        Registration.objects.select_for_update()
+        .filter(tournament=tournament)
+        .exclude(status=Registration.Status.CANCELLED)
+        .select_related("player", "tournament__venue")
+    )
+    for registration in active:
+        previous_status = registration.status
+        registration.status = Registration.Status.CANCELLED
+        registration.save(update_fields=["status"])
+        registration_cancelled.send(
+            sender=Registration,
+            registration=registration,
+            previous_status=previous_status,
+            tournament_cancelled=True,
+        )
     return tournament

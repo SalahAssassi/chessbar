@@ -9,6 +9,8 @@ export const LEGAL = {
   director: process.env.NEXT_PUBLIC_LEGAL_DIRECTOR ?? "",
   email: process.env.NEXT_PUBLIC_LEGAL_EMAIL ?? "",
   host: process.env.NEXT_PUBLIC_LEGAL_HOST ?? "",
+  /** Médiateur de la consommation (obligatoire pour la vente aux particuliers). */
+  mediator: process.env.NEXT_PUBLIC_LEGAL_MEDIATOR ?? "",
 };
 
 export const MISSING = "à renseigner par l'éditeur";
