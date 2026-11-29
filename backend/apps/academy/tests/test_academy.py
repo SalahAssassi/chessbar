@@ -97,7 +97,11 @@ class AcademyBase(PaymentsBase):
             "create_checkout_session",
             side_effect=lambda **kw: fake_session(kw["payment_id"]),
         ):
-            return self.client.post(f"/api/v1/academy/courses/{course.slug}/checkout/")
+            return self.client.post(
+                f"/api/v1/academy/courses/{course.slug}/checkout/",
+                {"waive_withdrawal": True},
+                format="json",
+            )
 
 
 class CatalogTests(AcademyBase):
@@ -230,6 +234,21 @@ class PurchaseTests(AcademyBase):
 
     def test_coach_cannot_buy_own_course(self):
         self.assertEqual(self.buy(user=self.coach).status_code, 400)
+
+    def test_purchase_requires_withdrawal_waiver(self):
+        self.client.force_authenticate(self.player)
+        url = f"/api/v1/academy/courses/{self.course.slug}/checkout/"
+        with mock.patch.object(gateway, "create_checkout_session") as create:
+            for body in ({}, {"waive_withdrawal": False}):
+                res = self.client.post(url, body, format="json")
+                self.assertEqual(res.status_code, 400)
+                self.assertIn("rétractation", res.data["detail"])
+        create.assert_not_called()
+        self.assertFalse(Payment.objects.exists())
+
+    def test_waiver_is_recorded_on_the_payment(self):
+        self.assertEqual(self.buy().status_code, 201)
+        self.assertIsNotNone(Payment.objects.get().withdrawal_waived_at)
 
     def test_double_payment_flagged(self):
         self.buy()

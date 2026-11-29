@@ -115,6 +115,7 @@ Les montants reversés suivent les pourcentages fixés par ChessBar, consultable
 
 - place de tournoi payée par carte : part du bar sur le prix payé ;
 - ticket de pack utilisé : part du bar sur la valeur du ticket, reversée à la fin du tournoi ;
+- tournoi joué avec un abonnement : part du bar sur la valeur d'un tournoi d'abonnement (prix mensuel divisé par le nombre de tournois inclus), reversée à la fin du tournoi ;
 - cours de l'académie : part du formateur et part du bar rattaché au cours.
 
 Les bars partenaires sont facturés chaque mois selon le nombre de joueurs accueillis, au tarif unitaire fixé par ChessBar. Un contrat de partenariat précise ces conditions.

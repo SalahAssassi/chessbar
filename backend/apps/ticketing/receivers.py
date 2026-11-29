@@ -28,3 +28,4 @@ def on_registration_cancelled(sender, registration, previous_status, **kwargs):
 @receiver(tournament_finished, dispatch_uid="ticketing_pay_venue_for_pack_tickets")
 def on_tournament_finished(sender, tournament, **kwargs):
     services.pay_venue_for_ticket_entries(tournament)
+    services.pay_venue_for_subscription_entries(tournament)

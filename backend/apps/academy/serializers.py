@@ -8,6 +8,13 @@ from . import services, validators
 from .models import Course, Lesson, Section
 
 
+class CourseCheckoutSerializer(serializers.Serializer):
+    waive_withdrawal = serializers.BooleanField(
+        default=False,
+        help_text="Accès immédiat demandé et renonciation au droit de rétractation (obligatoire).",
+    )
+
+
 class VenueRefSerializer(serializers.ModelSerializer):
     class Meta:
         model = Venue

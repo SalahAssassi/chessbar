@@ -16,6 +16,7 @@ from . import services, video
 from .models import Course, CourseEnrollment, Lesson, Section
 from .serializers import (
     CoachSalesSerializer,
+    CourseCheckoutSerializer,
     CourseDetailSerializer,
     CourseListSerializer,
     CourseManageSerializer,
@@ -57,11 +58,17 @@ class CourseViewSet(viewsets.ReadOnlyModelViewSet):
     def get_serializer_class(self):
         return CourseDetailSerializer if self.action == "retrieve" else CourseListSerializer
 
-    @extend_schema(request=None, responses={201: CheckoutResponseSerializer})
+    @extend_schema(request=CourseCheckoutSerializer, responses={201: CheckoutResponseSerializer})
     @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
     def checkout(self, request, slug=None):
+        data = CourseCheckoutSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
         try:
-            start = services.start_course_checkout(self.get_object(), request.user)
+            start = services.start_course_checkout(
+                self.get_object(),
+                request.user,
+                waive_withdrawal=data.validated_data["waive_withdrawal"],
+            )
         except (services.AcademyError, payments.PaymentError) as exc:
             return _error(exc)
         return Response(

@@ -35,7 +35,7 @@ class RefundBase(PaymentsBase):
             "create_checkout_session",
             side_effect=lambda **kw: fake_session(kw["payment_id"]),
         ):
-            res = self.client.post(url)
+            res = self.client.post(url, {"waive_withdrawal": True}, format="json")
         payment = Payment.objects.get(pk=res.data["payment_id"])
         self.post_event(self.completed_event(payment, event_id=f"evt_{payment.pk}"))
         payment.refresh_from_db()

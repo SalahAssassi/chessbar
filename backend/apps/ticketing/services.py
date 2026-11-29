@@ -164,15 +164,61 @@ def pay_venue_for_ticket_entries(tournament: Tournament) -> int:
             continue  # ticket offert : aucun encaissement à partager
         if lot.payment.status != Payment.Status.PAID:
             continue  # pack remboursé ou contesté
-        split = payments.compute_split(lot.unit_value_cents, SaleType.PACK_TICKET_USE)
-        transfer = payments.create_transfer(
-            lot.payment,
-            beneficiary=Transfer.Beneficiary.VENUE,
-            recipient=tournament.venue.owner,
-            amount_cents=split.venue,
-            registration=registration,
+        created += _venue_share(
+            tournament, registration, lot.payment, lot.unit_value_cents, SaleType.PACK_TICKET_USE
         )
-        created += transfer is not None
+    return created
+
+
+def _venue_share(tournament, registration, payment, value_cents: int, rule: str) -> bool:
+    """Reverse au bar sa part de `value_cents`, sans dépasser sa part du paiement source."""
+    split = payments.compute_split(value_cents, rule)
+    ceiling = payments.compute_split(payment.amount_cents, rule).venue
+    already = sum(
+        payment.transfers.filter(beneficiary=Transfer.Beneficiary.VENUE)
+        .exclude(status=Transfer.Status.REVERSED)
+        .values_list("amount_cents", flat=True)
+    )
+    transfer = payments.create_transfer(
+        payment,
+        beneficiary=Transfer.Beneficiary.VENUE,
+        recipient=tournament.venue.owner,
+        amount_cents=min(split.venue, max(ceiling - already, 0)),
+        registration=registration,
+    )
+    return transfer is not None
+
+
+@transaction.atomic
+def pay_venue_for_subscription_entries(tournament: Tournament) -> int:
+    """Tournoi terminé : le bar reçoit sa part de la valeur d'un tournoi d'abonnement
+    (prix mensuel ÷ tournois inclus) pour chaque abonné venu jouer. Abonnement offert : rien."""
+    created = 0
+    registrations = tournament.registrations.filter(
+        status=Registration.Status.CONFIRMED,
+        payment_method=Registration.PaymentMethod.SUBSCRIPTION,
+    ).select_related("player")
+    for registration in registrations:
+        # Facture d'abonnement payée qui couvre la date du tournoi (la plus récente avant)
+        payment = (
+            Payment.objects.filter(
+                user=registration.player,
+                sale_type=SaleType.SUBSCRIPTION,
+                status=Payment.Status.PAID,
+                paid_at__lte=tournament.starts_at,
+                subscription__isnull=False,
+            )
+            .select_related("subscription__plan")
+            .order_by("-paid_at")
+            .first()
+        )
+        if payment is None:
+            continue
+        plan = payment.subscription.plan
+        value = plan.monthly_price_cents // max(plan.tournaments_per_month, 1)
+        created += _venue_share(
+            tournament, registration, payment, value, SaleType.SUBSCRIPTION_TOURNAMENT
+        )
     return created
 
 

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileTextIcon, LockIcon, PlayCircleIcon, PuzzleIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ErrorState, LoadingState } from "@/components/states";
@@ -29,6 +29,8 @@ export function CourseAccess({ slug }: { slug: string }) {
     refetchInterval: (q) =>
       params.get("paiement") === "ok" && q.state.data && !q.state.data.has_access ? 2500 : false,
   });
+  // Contenu numérique : accès immédiat et renonciation au droit de rétractation (obligatoire)
+  const [waiver, setWaiver] = useState(false);
   const announced = useRef(false);
   useEffect(() => {
     if (announced.current || params.get("paiement") !== "ok") return;
@@ -44,6 +46,7 @@ export function CourseAccess({ slug }: { slug: string }) {
       }
       const res = await api<{ checkout_url: string }>(`academy/courses/${slug}/checkout`, {
         method: "POST",
+        json: { waive_withdrawal: waiver },
       });
       goToStripe(res.checkout_url);
     },
@@ -141,14 +144,34 @@ export function CourseAccess({ slug }: { slug: string }) {
                 Me connecter pour accéder au cours
               </Link>
             ) : (
-              <Button
-                size="lg"
-                className="w-full"
-                disabled={buy.isPending}
-                onClick={() => buy.mutate(c.price_cents === 0)}
-              >
-                {c.price_cents ? "Acheter le cours" : "Suivre ce cours gratuitement"}
-              </Button>
+              <>
+                {c.price_cents ? (
+                  <label className="flex items-start gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={waiver}
+                      onChange={(e) => setWaiver(e.target.checked)}
+                    />
+                    <span>
+                      Je demande l&apos;accès immédiat au cours et je renonce à mon droit de
+                      rétractation de 14 jours (
+                      <Link href="/cgu" className="text-link underline" target="_blank">
+                        CGV, article 9
+                      </Link>
+                      ).
+                    </span>
+                  </label>
+                ) : null}
+                <Button
+                  size="lg"
+                  className="w-full"
+                  disabled={buy.isPending || (c.price_cents > 0 && !waiver)}
+                  onClick={() => buy.mutate(c.price_cents === 0)}
+                >
+                  {c.price_cents ? "Acheter le cours" : "Suivre ce cours gratuitement"}
+                </Button>
+              </>
             )}
             <p className="text-xs text-muted-foreground">
               Accès illimité aux vidéos, supports PDF et positions commentées.

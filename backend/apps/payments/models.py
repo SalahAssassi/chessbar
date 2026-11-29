@@ -19,6 +19,8 @@ class SaleType(models.TextChoices):
     # Règle seulement (aucun paiement de ce type) : partage de la valeur d'un ticket de pack
     # utilisé pour un tournoi, entre le bar et la plateforme (DECISIONS D8)
     PACK_TICKET_USE = "pack_ticket_use", "Ticket de pack utilisé"
+    # Idem pour un tournoi joué avec l'abonnement (valeur : prix mensuel ÷ tournois inclus)
+    SUBSCRIPTION_TOURNAMENT = "subscription_tournament", "Tournoi d'abonnement joué"
 
 
 class RevenueSplitRule(models.Model):
@@ -36,6 +38,7 @@ class RevenueSplitRule(models.Model):
         # Packs et abonnements ne sont liés à aucun bar au moment de l'achat (voir DECISIONS D8)
         SaleType.TICKET_PACK: {"platform"},
         SaleType.PACK_TICKET_USE: {"venue", "platform"},
+        SaleType.SUBSCRIPTION_TOURNAMENT: {"venue", "platform"},
         SaleType.SUBSCRIPTION: {"platform"},
     }
 
@@ -176,6 +179,11 @@ class Payment(models.Model):
     paid_at = models.DateTimeField("payé le", null=True, blank=True)
     refunded_at = models.DateTimeField("remboursé le", null=True, blank=True)
     stripe_refund_id = models.CharField(max_length=255, blank=True)
+    # Contenu numérique (cours) : accord de l'acheteur pour un accès immédiat et renonciation
+    # à son droit de rétractation (art. L221-28 13° du Code de la consommation)
+    withdrawal_waived_at = models.DateTimeField(
+        "renonciation à la rétractation le", null=True, blank=True
+    )
 
     class Meta:
         ordering = ["-created_at"]

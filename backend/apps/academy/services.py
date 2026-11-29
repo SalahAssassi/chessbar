@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core import signing
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, Sum
+from django.utils import timezone
 
 from apps.payments import services as payments
 from apps.payments.models import Payment, SaleType
@@ -62,16 +63,28 @@ def enroll_free(course: Course, user) -> CourseEnrollment:
         raise AcademyError("Tu as déjà accès à ce cours.") from exc
 
 
-def start_course_checkout(course: Course, user) -> payments.CheckoutStart:
+WAIVER_REQUIRED = (
+    "Coche la case pour accéder au cours tout de suite et renoncer à ton droit de rétractation."
+)
+
+
+def start_course_checkout(
+    course: Course, user, *, waive_withdrawal: bool = False
+) -> payments.CheckoutStart:
+    """Achat d'un cours. Contenu numérique fourni immédiatement : l'acheteur doit accepter
+    l'accès immédiat et renoncer à son droit de rétractation (accord horodaté)."""
     _check_purchasable(course, user)
     if course.is_free:
         raise AcademyError("Ce cours est gratuit : inscris-toi directement.")
+    if not waive_withdrawal:
+        raise AcademyError(WAIVER_REQUIRED)
     payment = payments.create_pending_payment(
         user,
         sale_type=SaleType.COURSE,
         amount_cents=course.price_cents,
         has_venue=course.venue_id is not None,
         course=course,
+        withdrawal_waived_at=timezone.now(),
     )
     return payments.open_checkout(
         payment,
