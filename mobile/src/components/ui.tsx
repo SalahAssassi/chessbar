@@ -1,0 +1,205 @@
+/** Composants de base de l'app : texte, bouton, champ, carte, écran, états. */
+
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+  type TextProps,
+  type ViewProps,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+// --- Texte ------------------------------------------------------------------------------------
+type Variant = 'title' | 'heading' | 'body' | 'muted' | 'label' | 'error' | 'link';
+
+export function AppText({ variant = 'body', style, ...props }: TextProps & { variant?: Variant }) {
+  const t = useTheme();
+  const variants = {
+    title: { fontFamily: Fonts.heading, fontSize: 30, lineHeight: 38, color: t.text },
+    heading: { fontFamily: Fonts.heading, fontSize: 22, lineHeight: 28, color: t.text },
+    body: { fontFamily: Fonts.body, fontSize: 16, lineHeight: 23, color: t.text },
+    muted: { fontFamily: Fonts.body, fontSize: 14, lineHeight: 20, color: t.textMuted },
+    label: { fontFamily: Fonts.medium, fontSize: 14, lineHeight: 20, color: t.text },
+    error: { fontFamily: Fonts.medium, fontSize: 14, lineHeight: 20, color: t.danger },
+    link: { fontFamily: Fonts.medium, fontSize: 16, lineHeight: 23, color: t.link },
+  } as const;
+  return (
+    <Text
+      accessibilityRole={variant === 'title' || variant === 'heading' ? 'header' : undefined}
+      style={[variants[variant], style]}
+      {...props}
+    />
+  );
+}
+
+// --- Bouton -----------------------------------------------------------------------------------
+export function Button({
+  label,
+  onPress,
+  variant = 'primary',
+  loading = false,
+  disabled = false,
+}: {
+  label: string;
+  onPress: () => void;
+  variant?: 'primary' | 'outline';
+  loading?: boolean;
+  disabled?: boolean;
+}) {
+  const t = useTheme();
+  const primary = variant === 'primary';
+  const inactive = disabled || loading;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: inactive, busy: loading }}
+      disabled={inactive}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        {
+          backgroundColor: primary ? t.accent : 'transparent',
+          borderColor: primary ? t.accent : t.border,
+          opacity: inactive ? 0.5 : pressed ? 0.85 : 1,
+        },
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator color={primary ? t.onAccent : t.text} />
+      ) : (
+        <Text style={[styles.buttonLabel, { color: primary ? t.onAccent : t.text }]}>{label}</Text>
+      )}
+    </Pressable>
+  );
+}
+
+// --- Champ de formulaire ---------------------------------------------------------------------
+export function Field({
+  label,
+  error,
+  ...props
+}: TextInputProps & { label: string; error?: string }) {
+  const t = useTheme();
+  return (
+    <View style={styles.field}>
+      <AppText variant="label">{label}</AppText>
+      <TextInput
+        accessibilityLabel={label}
+        placeholderTextColor={t.textMuted}
+        style={[
+          styles.input,
+          {
+            color: t.text,
+            backgroundColor: t.surface,
+            borderColor: error ? t.danger : t.border,
+          },
+        ]}
+        {...props}
+      />
+      {error ? <AppText variant="error">{error}</AppText> : null}
+    </View>
+  );
+}
+
+// --- Mise en page -----------------------------------------------------------------------------
+export function Screen({
+  children,
+  scroll = true,
+}: {
+  children: React.ReactNode;
+  scroll?: boolean;
+}) {
+  const t = useTheme();
+  const content = <View style={styles.content}>{children}</View>;
+  return (
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.background }}>
+      {scroll ? (
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+          {content}
+        </ScrollView>
+      ) : (
+        content
+      )}
+    </SafeAreaView>
+  );
+}
+
+export function Card({ style, ...props }: ViewProps) {
+  const t = useTheme();
+  return (
+    <View
+      style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }, style]}
+      {...props}
+    />
+  );
+}
+
+// --- États : chargement, erreur, vide -------------------------------------------------------
+export function LoadingState({ label = 'Chargement…' }: { label?: string }) {
+  const t = useTheme();
+  return (
+    <View accessibilityLabel={label} accessibilityRole="progressbar" style={styles.state}>
+      <ActivityIndicator color={t.accent} size="large" />
+    </View>
+  );
+}
+
+export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <Card style={styles.state} accessibilityRole="alert">
+      <AppText variant="error" style={styles.center}>
+        {message}
+      </AppText>
+      {onRetry ? <Button label="Réessayer" variant="outline" onPress={onRetry} /> : null}
+    </Card>
+  );
+}
+
+export function EmptyState({ title, description }: { title: string; description?: string }) {
+  return (
+    <Card style={styles.state}>
+      <AppText variant="heading" style={styles.center}>
+        {title}
+      </AppText>
+      {description ? (
+        <AppText variant="muted" style={styles.center}>
+          {description}
+        </AppText>
+      ) : null}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    minHeight: 48,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonLabel: { fontFamily: Fonts.bold, fontSize: 16 },
+  field: { gap: Spacing.xs },
+  input: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    fontFamily: Fonts.body,
+    fontSize: 16,
+  },
+  scroll: { flexGrow: 1 },
+  content: { flex: 1, padding: Spacing.md, gap: Spacing.md },
+  card: { borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.md, gap: Spacing.sm },
+  state: { alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, padding: Spacing.lg },
+  center: { textAlign: 'center' },
+});

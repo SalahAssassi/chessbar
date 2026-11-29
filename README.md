@@ -10,10 +10,10 @@ académie vidéo payante, et paiement partagé entre formateur, bar et plateform
 chessbar/
 ├── backend/            API Django + DRF (voir backend/README.md)
 ├── web/                front Next.js (voir web/README.md)
-├── mobile/             app Expo (V2)
+├── mobile/             app Android / iPhone (Expo), voir mobile/README.md
 ├── infra/nginx/        reverse proxy de production
 ├── docs/               cahier des charges (non versionné)
-├── .github/workflows/  CI : lint + tests backend et front à chaque push
+├── .github/workflows/  CI : lint + tests backend, front et mobile à chaque push
 └── docker-compose.yml  Postgres (5544) + Redis (6380) + backend + worker
 ```
 
