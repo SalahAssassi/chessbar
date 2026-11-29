@@ -435,20 +435,37 @@ def _recipients(payment: Payment) -> list[tuple[str, object, int]]:
 def _create_transfers(payment: Payment) -> None:
     """Crée les reversements (bar, formateur) ; envoyés après validation de la transaction."""
     for beneficiary, recipient, amount in _recipients(payment):
-        transfer = Transfer.objects.create(
-            payment=payment,
-            beneficiary=beneficiary,
-            recipient=recipient,
-            amount_cents=amount,
-            currency=payment.currency,
-            status=(
-                Transfer.Status.PENDING
-                if recipient.can_receive_payouts
-                else Transfer.Status.AWAITING_ONBOARDING
-            ),
-        )
-        if transfer.status == Transfer.Status.PENDING:
-            transaction.on_commit(lambda pk=transfer.pk: execute_transfer(pk))
+        create_transfer(payment, beneficiary=beneficiary, recipient=recipient, amount_cents=amount)
+
+
+def create_transfer(
+    payment: Payment, *, beneficiary: str, recipient, amount_cents: int, registration=None
+) -> Transfer | None:
+    """Enregistre un reversement (une seule fois) et l'envoie après la transaction.
+
+    `registration` : ticket de pack utilisé, un reversement par inscription. Renvoie None
+    si le montant est nul ou si le reversement existe déjà (idempotent)."""
+    if amount_cents <= 0:
+        return None
+    lookup = {"registration": registration} if registration else {"payment": payment}
+    if Transfer.objects.filter(beneficiary=beneficiary, **lookup).exists():
+        return None
+    transfer = Transfer.objects.create(
+        payment=payment,
+        registration=registration,
+        beneficiary=beneficiary,
+        recipient=recipient,
+        amount_cents=amount_cents,
+        currency=payment.currency,
+        status=(
+            Transfer.Status.PENDING
+            if recipient.can_receive_payouts
+            else Transfer.Status.AWAITING_ONBOARDING
+        ),
+    )
+    if transfer.status == Transfer.Status.PENDING:
+        transaction.on_commit(lambda pk=transfer.pk: execute_transfer(pk))
+    return transfer
 
 
 def execute_transfer(transfer_id: int) -> Transfer:

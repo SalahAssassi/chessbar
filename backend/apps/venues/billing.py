@@ -15,7 +15,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, Sum
 
-from apps.payments.models import Payment
+from apps.payments.models import Payment, Transfer
 from apps.tournaments.models import Registration, Tournament
 
 from .models import BillingSettings, Venue, VenueInvoice
@@ -77,6 +77,16 @@ def _tournament_rows(tournaments) -> list[dict]:
             platform_share=Sum("payments__platform_amount_cents", filter=paid, default=0),
         ).values("pk", "gross", "venue_share", "platform_share")
     }
+    # Tickets de pack utilisés : part du bar reversée à la fin du tournoi (DECISIONS D8)
+    pack_shares = dict(
+        Transfer.objects.filter(
+            registration__tournament__in=tournaments, beneficiary=Transfer.Beneficiary.VENUE
+        )
+        .exclude(status=Transfer.Status.REVERSED)
+        .values("registration__tournament")
+        .annotate(total=Sum("amount_cents"))
+        .values_list("registration__tournament", "total")
+    )
     for t in qs.select_related("venue"):
         money = revenue[t.pk]
         rows.append(
@@ -89,7 +99,7 @@ def _tournament_rows(tournaments) -> list[dict]:
                 "capacity": t.max_players,
                 "fill_rate": _pct(t.players, t.max_players),
                 "gross_cents": money["gross"],
-                "venue_share_cents": money["venue_share"],
+                "venue_share_cents": money["venue_share"] + pack_shares.get(t.pk, 0),
                 "platform_share_cents": money["platform_share"],
             }
         )

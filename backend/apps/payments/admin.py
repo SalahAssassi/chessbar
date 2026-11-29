@@ -61,7 +61,15 @@ class TransferInline(admin.TabularInline):
     model = Transfer
     extra = 0
     can_delete = False
-    fields = ("beneficiary", "recipient", "amount_cents", "status", "stripe_transfer_id", "sent_at")
+    fields = (
+        "beneficiary",
+        "recipient",
+        "registration",
+        "amount_cents",
+        "status",
+        "stripe_transfer_id",
+        "sent_at",
+    )
     readonly_fields = fields
 
     def has_add_permission(self, request, obj=None):
@@ -114,7 +122,15 @@ class PaymentAdmin(ReadOnlyAdmin):
 
 @admin.register(Transfer)
 class TransferAdmin(ReadOnlyAdmin):
-    list_display = ("id", "payment", "beneficiary", "recipient", "amount_cents", "status")
+    list_display = (
+        "id",
+        "payment",
+        "registration",
+        "beneficiary",
+        "recipient",
+        "amount_cents",
+        "status",
+    )
     list_filter = ("status", "beneficiary")
     search_fields = ("recipient__email", "stripe_transfer_id")
     actions = ["retry"]

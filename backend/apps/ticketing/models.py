@@ -46,6 +46,36 @@ class TicketWallet(models.Model):
         return f"{self.user} — {self.balance} ticket(s)"
 
 
+class TicketLot(models.Model):
+    """Tickets crédités ensemble, avec la valeur payée par ticket.
+
+    Sert à reverser au bar sa part de la valeur d'un ticket quand il est utilisé
+    (DECISIONS D8). Tickets offerts (fidélité, admin) : valeur nulle.
+    """
+
+    wallet = models.ForeignKey(TicketWallet, on_delete=models.CASCADE, related_name="lots")
+    payment = models.ForeignKey(
+        "payments.Payment", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    quantity = models.PositiveIntegerField("tickets crédités")
+    remaining = models.PositiveIntegerField("tickets restants")
+    unit_value_cents = models.PositiveIntegerField("valeur d'un ticket (centimes)", default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        verbose_name = "lot de tickets"
+        verbose_name_plural = "lots de tickets"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(remaining__lte=models.F("quantity")), name="lot_remaining_le_qty"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.remaining}/{self.quantity} à {self.unit_value_cents / 100:.2f} €"
+
+
 class TicketMovement(models.Model):
     """Journal (non modifiable) des entrées et sorties de tickets."""
 
@@ -69,6 +99,9 @@ class TicketMovement(models.Model):
         null=True,
         blank=True,
         related_name="+",
+    )
+    lot = models.ForeignKey(
+        TicketLot, on_delete=models.PROTECT, null=True, blank=True, related_name="movements"
     )
     note = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

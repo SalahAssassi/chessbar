@@ -3,11 +3,11 @@
 from django.db import IntegrityError, transaction
 
 from apps.payments import services as payments
-from apps.payments.models import Payment, SaleType
+from apps.payments.models import Payment, SaleType, Transfer
 from apps.tournaments.models import Registration, Tournament
 from apps.tournaments.services import TournamentError, register_player
 
-from .models import TicketMovement, TicketPack, TicketWallet
+from .models import TicketLot, TicketMovement, TicketPack, TicketWallet
 
 # Fidélité : 1 ticket offert à chaque tranche de 10 tickets achetés (11e offert)
 LOYALTY_EVERY = 10
@@ -27,10 +27,24 @@ def _locked_wallet(user) -> TicketWallet:
     return TicketWallet.objects.select_for_update().get(user=user)
 
 
-def _move(wallet: TicketWallet, delta: int, reason: str, **links) -> None:
+def _move(wallet: TicketWallet, delta: int, reason: str, **links) -> TicketMovement:
     wallet.balance += delta
     wallet.save(update_fields=["balance", "purchased_total", "updated_at"])
-    TicketMovement.objects.create(wallet=wallet, delta=delta, reason=reason, **links)
+    return TicketMovement.objects.create(wallet=wallet, delta=delta, reason=reason, **links)
+
+
+def _credit(
+    wallet: TicketWallet, count: int, reason: str, *, unit_value_cents: int = 0, **links
+) -> TicketMovement:
+    """Crédite `count` tickets dans un nouveau lot (valeur unitaire payée, 0 si offert)."""
+    lot = TicketLot.objects.create(
+        wallet=wallet,
+        payment=links.get("payment"),
+        quantity=count,
+        remaining=count,
+        unit_value_cents=unit_value_cents,
+    )
+    return _move(wallet, count, reason, lot=lot, **links)
 
 
 def _count_purchase(wallet: TicketWallet, count: int, payment: Payment | None) -> int:
@@ -39,7 +53,7 @@ def _count_purchase(wallet: TicketWallet, count: int, payment: Payment | None) -
     wallet.purchased_total += count
     bonus = wallet.purchased_total // LOYALTY_EVERY - before // LOYALTY_EVERY
     if bonus:
-        _move(wallet, bonus, TicketMovement.Reason.LOYALTY_BONUS, payment=payment)
+        _credit(wallet, bonus, TicketMovement.Reason.LOYALTY_BONUS, payment=payment)
     else:
         wallet.save(update_fields=["purchased_total", "updated_at"])
     return bonus
@@ -68,7 +82,13 @@ def credit_pack(payment: Payment) -> None:
     """Paiement d'un pack confirmé par Stripe : crédite les tickets (+ fidélité)."""
     wallet = _locked_wallet(payment.user)
     tickets = payment.ticket_pack.tickets
-    _move(wallet, tickets, TicketMovement.Reason.PURCHASE, payment=payment)
+    _credit(
+        wallet,
+        tickets,
+        TicketMovement.Reason.PURCHASE,
+        unit_value_cents=payment.amount_cents // tickets,  # 45 € / 10 = 4,50 €
+        payment=payment,
+    )
     _count_purchase(wallet, tickets, payment)
 
 
@@ -91,14 +111,69 @@ def register_with_ticket(tournament: Tournament, user) -> Registration:
         )
     except TournamentError as exc:
         raise TicketError(str(exc)) from exc
-    _move(wallet, -1, TicketMovement.Reason.TOURNAMENT_ENTRY, registration=registration)
+    lot = (
+        TicketLot.objects.select_for_update().filter(wallet=wallet, remaining__gt=0).first()
+    )  # le plus ancien lot d'abord
+    if lot:
+        lot.remaining -= 1
+        lot.save(update_fields=["remaining"])
+    _move(wallet, -1, TicketMovement.Reason.TOURNAMENT_ENTRY, registration=registration, lot=lot)
     return registration
 
 
 @transaction.atomic
 def refund_ticket(registration: Registration) -> None:
     wallet = _locked_wallet(registration.player)
-    _move(wallet, 1, TicketMovement.Reason.REFUND, registration=registration)
+    entry = _entry_movement(registration)
+    lot = entry.lot if entry else None
+    if lot is None:
+        _credit(wallet, 1, TicketMovement.Reason.REFUND, registration=registration)
+        return
+    lot = TicketLot.objects.select_for_update().get(pk=lot.pk)
+    lot.remaining += 1
+    lot.save(update_fields=["remaining"])
+    _move(wallet, 1, TicketMovement.Reason.REFUND, registration=registration, lot=lot)
+
+
+def _entry_movement(registration: Registration) -> TicketMovement | None:
+    return (
+        TicketMovement.objects.filter(
+            registration=registration, reason=TicketMovement.Reason.TOURNAMENT_ENTRY
+        )
+        .select_related("lot__payment")
+        .order_by("-pk")
+        .first()
+    )
+
+
+# --- Part du bar sur les tickets de pack utilisés (DECISIONS D8) --------------------------
+@transaction.atomic
+def pay_venue_for_ticket_entries(tournament: Tournament) -> int:
+    """Tournoi terminé : le bar reçoit sa part de la valeur de chaque ticket de pack utilisé.
+
+    Versé à la fin du tournoi (pas à l'inscription) : une désinscription ou une annulation
+    ne déclenche jamais de reversement à reprendre. Idempotent. Renvoie le nombre créé."""
+    created = 0
+    registrations = tournament.registrations.filter(
+        status=Registration.Status.CONFIRMED, payment_method=Registration.PaymentMethod.TICKET
+    )
+    for registration in registrations:
+        entry = _entry_movement(registration)
+        lot = entry.lot if entry else None
+        if lot is None or lot.payment is None or lot.unit_value_cents <= 0:
+            continue  # ticket offert : aucun encaissement à partager
+        if lot.payment.status != Payment.Status.PAID:
+            continue  # pack remboursé ou contesté
+        split = payments.compute_split(lot.unit_value_cents, SaleType.PACK_TICKET_USE)
+        transfer = payments.create_transfer(
+            lot.payment,
+            beneficiary=Transfer.Beneficiary.VENUE,
+            recipient=tournament.venue.owner,
+            amount_cents=split.venue,
+            registration=registration,
+        )
+        created += transfer is not None
+    return created
 
 
 @transaction.atomic
@@ -106,7 +181,7 @@ def grant_tickets(user, count: int, note: str = "") -> None:
     if count <= 0:
         raise TicketError("Le nombre de tickets offerts doit être positif.")
     wallet = _locked_wallet(user)
-    _move(wallet, count, TicketMovement.Reason.ADMIN_GRANT, note=note[:255])
+    _credit(wallet, count, TicketMovement.Reason.ADMIN_GRANT, note=note[:255])
 
 
 @transaction.atomic
@@ -128,9 +203,12 @@ def revoke_pack(payment: Payment) -> None:
     ):
         return
     wallet = _locked_wallet(payment.user)
-    if wallet.balance < total:
-        raise payments.RefundError(
-            f"Le joueur a déjà utilisé des tickets de ce pack (solde {wallet.balance} / {total})."
-        )
+    lots = list(TicketLot.objects.select_for_update().filter(payment=payment))
+    used = sum(lot.quantity - lot.remaining for lot in lots)
+    if used or wallet.balance < total:
+        raise payments.RefundError("Le joueur a déjà utilisé des tickets de ce pack.")
+    for lot in lots:
+        lot.remaining = 0
+        lot.save(update_fields=["remaining"])
     wallet.purchased_total = max(wallet.purchased_total - payment.ticket_pack.tickets, 0)
     _move(wallet, -total, TicketMovement.Reason.PACK_REFUND, payment=payment)

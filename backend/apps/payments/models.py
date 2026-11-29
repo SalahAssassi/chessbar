@@ -16,6 +16,9 @@ class SaleType(models.TextChoices):
     COURSE = "course", "Cours / formation"
     TICKET_PACK = "ticket_pack", "Pack de tickets"
     SUBSCRIPTION = "subscription", "Abonnement"
+    # Règle seulement (aucun paiement de ce type) : partage de la valeur d'un ticket de pack
+    # utilisé pour un tournoi, entre le bar et la plateforme (DECISIONS D8)
+    PACK_TICKET_USE = "pack_ticket_use", "Ticket de pack utilisé"
 
 
 class RevenueSplitRule(models.Model):
@@ -32,6 +35,7 @@ class RevenueSplitRule(models.Model):
         SaleType.COURSE: {"coach", "venue", "platform"},
         # Packs et abonnements ne sont liés à aucun bar au moment de l'achat (voir DECISIONS D8)
         SaleType.TICKET_PACK: {"platform"},
+        SaleType.PACK_TICKET_USE: {"venue", "platform"},
         SaleType.SUBSCRIPTION: {"platform"},
     }
 
@@ -221,6 +225,15 @@ class Transfer(models.Model):
     payment = models.ForeignKey(
         Payment, on_delete=models.PROTECT, related_name="transfers", verbose_name="paiement"
     )
+    # Ticket de pack utilisé : un reversement au bar par inscription (le paiement est le pack)
+    registration = models.ForeignKey(
+        "tournaments.Registration",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="transfers",
+        verbose_name="inscription",
+    )
     beneficiary = models.CharField("bénéficiaire", max_length=10, choices=Beneficiary.choices)
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -248,7 +261,14 @@ class Transfer(models.Model):
                 condition=models.Q(amount_cents__gt=0), name="transfer_amount_positive"
             ),
             models.UniqueConstraint(
-                fields=["payment", "beneficiary"], name="unique_transfer_per_beneficiary"
+                fields=["payment", "beneficiary"],
+                condition=models.Q(registration__isnull=True),
+                name="unique_transfer_per_beneficiary",
+            ),
+            models.UniqueConstraint(
+                fields=["registration", "beneficiary"],
+                condition=models.Q(registration__isnull=False),
+                name="unique_transfer_per_registration",
             ),
         ]
 
