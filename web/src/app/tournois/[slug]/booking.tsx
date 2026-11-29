@@ -12,10 +12,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/hooks/use-me";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, type Paginated } from "@/lib/api";
 import { plural } from "@/lib/format";
 import { goToStripe } from "@/lib/stripe";
 import type {
+  MyQualification,
   MyRegistration,
   PaymentMethod,
   SubscriptionStatus,
@@ -61,7 +62,20 @@ export function Booking({ tournament }: { tournament: Tournament }) {
   const client = useQueryClient();
   const { data: me, isPending: meLoading } = useMe();
   const returning = params.get("paiement");
-  const paid = tournament.ticket_price_cents > 0;
+  const restricted = tournament.final !== null;
+  // Phase finale : seuls les qualifiés réservent ; le tenant du titre des Légendes joue gratis
+  const qualification = useQuery({
+    queryKey: ["my-qualification", tournament.slug],
+    enabled: Boolean(me) && restricted,
+    queryFn: async () => {
+      const page = await api<Paginated<MyQualification>>(
+        `championships/finals/mine?tournament=${encodeURIComponent(tournament.slug)}`,
+      );
+      return page.results[0] ?? null;
+    },
+  });
+  const freeEntry = qualification.data?.free_entry ?? false;
+  const paid = tournament.ticket_price_cents > 0 && !freeEntry;
   const registration = useRegistration(tournament.slug, Boolean(me), returning === "ok");
   const wallet = useQuery({
     queryKey: ["wallet"],
@@ -120,7 +134,11 @@ export function Booking({ tournament }: { tournament: Tournament }) {
   const busy = action.isPending;
 
   let body: React.ReactNode;
-  if (meLoading || (me && registration.isPending)) {
+  if (
+    meLoading ||
+    (me && registration.isPending) ||
+    (me && restricted && qualification.isPending)
+  ) {
     body = <Skeleton className="h-24 w-full" />;
   } else if (reg?.status === "confirmed") {
     body = (
@@ -179,11 +197,36 @@ export function Booking({ tournament }: { tournament: Tournament }) {
         Me connecter pour réserver
       </Link>
     );
+  } else if (restricted && qualification.isError) {
+    body = (
+      <p role="alert" className="text-sm text-destructive">
+        Impossible de vérifier ta qualification. Recharge la page.
+      </p>
+    );
+  } else if (restricted && !qualification.data) {
+    body = (
+      <div className="space-y-2 text-sm">
+        <p className="font-medium">Réservé aux joueurs qualifiés</p>
+        <p className="text-muted-foreground">
+          Tu ne fais pas partie des qualifiés de cette phase finale.
+        </p>
+        <Link href="/championnats" className="text-link underline">
+          Voir les qualifiés
+        </Link>
+      </div>
+    );
   } else if (!paid) {
     body = (
-      <Button size="lg" className="w-full" disabled={busy} onClick={() => action.mutate("free")}>
-        Réserver ma place (gratuit)
-      </Button>
+      <div className="space-y-2">
+        {freeEntry ? (
+          <p className="text-sm text-success">
+            Tenant du titre des Légendes : ton inscription est offerte.
+          </p>
+        ) : null}
+        <Button size="lg" className="w-full" disabled={busy} onClick={() => action.mutate("free")}>
+          {freeEntry ? "Réserver ma place (offerte)" : "Réserver ma place (gratuit)"}
+        </Button>
+      </div>
     );
   } else {
     const tickets = wallet.data?.balance ?? 0;

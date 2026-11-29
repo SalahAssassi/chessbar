@@ -19,6 +19,18 @@ class TournamentError(Exception):
 
 
 # --- Inscription -------------------------------------------------------------
+def _entry_is_free(tournament: Tournament, player) -> bool:
+    """Phase finale de saison (app championships) : réservée aux qualifiés, et offerte
+    au tenant du titre des Légendes. Sinon : gratuit si le prix est nul."""
+    final = getattr(tournament, "season_final", None)
+    if final is None:
+        return tournament.ticket_price_cents == 0
+    qualification = final.qualifications.filter(player=player).first()
+    if qualification is None:
+        raise TournamentError("Ce tournoi est réservé aux joueurs qualifiés.")
+    return tournament.ticket_price_cents == 0 or qualification.free_entry
+
+
 @transaction.atomic
 def register_player(
     tournament: Tournament, player, *, payment_method: str = Registration.PaymentMethod.FREE
@@ -30,9 +42,9 @@ def register_player(
       `SUBSCRIPTION` confirment tout de suite (le ticket est débité par l'appelant).
     """
     tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
-    is_free = tournament.ticket_price_cents == 0
+    is_free = _entry_is_free(tournament, player)
     if is_free and payment_method != Registration.PaymentMethod.FREE:
-        raise TournamentError("Ce tournoi est gratuit : inscris-toi directement.")
+        raise TournamentError("Ton inscription est gratuite : inscris-toi directement.")
     if not is_free and payment_method == Registration.PaymentMethod.FREE:
         raise TournamentError("Ce tournoi est payant : choisis un moyen de paiement.")
     existing = Registration.objects.filter(tournament=tournament, player=player).first()

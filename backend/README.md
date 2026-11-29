@@ -54,6 +54,7 @@ La CI (`.github/workflows/ci.yml`) lance les mêmes commandes, plus `check --dep
 | `ratings` | Elo interne, saisons, classements ville / bar / saison, statistiques |
 | `loyalty` | Parrainage (crédit Stripe), badges, carte joueur |
 | `notifications` | Emails, push FCM, rappels, campagnes |
+| `championships` | Phases finales de saison : championnats de ville (top 12) et Tournoi des Légendes, qualifiés, vainqueur |
 
 Règles de conception :
 - logique métier dans `services.py`, vues fines, serializers explicites ;

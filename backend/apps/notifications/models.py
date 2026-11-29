@@ -37,6 +37,7 @@ class Notification(models.Model):
         REMINDER = "reminder", "Rappel de tournoi"
         SUBSCRIPTION_ENDED = "subscription_ended", "Abonnement terminé"
         CAMPAIGN = "campaign", "Actualité / promotion"
+        QUALIFICATION = "qualification", "Qualification en phase finale"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"

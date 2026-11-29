@@ -1,4 +1,4 @@
-import { CalendarIcon, ClockIcon, MapPinIcon, SwordsIcon } from "lucide-react";
+import { CalendarIcon, ClockIcon, MapPinIcon, SwordsIcon, TrophyIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -109,6 +109,16 @@ async function TournamentDetail({ params }: Pick<PageProps<"/tournois/[slug]">, 
       <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
           <header className="space-y-3">
+            {tournament.final ? (
+              <Link
+                href={`/championnats/${tournament.final.id}`}
+                className="inline-flex items-center gap-2 rounded-full border border-brass/60 px-3 py-1 text-sm text-link hover:bg-brass/10"
+              >
+                <TrophyIcon className="size-4" aria-hidden />
+                {tournament.final.kind_label}
+                {tournament.final.city ? ` · ${tournament.final.city}` : ""} — réservé aux qualifiés
+              </Link>
+            ) : null}
             <h1 className="text-4xl">{tournament.title}</h1>
             <ul className="grid gap-2 text-muted-foreground sm:grid-cols-2">
               <li className="flex items-center gap-2">

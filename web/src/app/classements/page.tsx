@@ -1,6 +1,9 @@
+import { TrophyIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { PageHeader } from "@/components/states";
+import { buttonVariants } from "@/components/ui/button";
 
 import { Leaderboard } from "./leaderboard";
 
@@ -15,6 +18,11 @@ export default function RankingsPage() {
       <PageHeader
         title="Classements"
         description="Elo interne mis à jour à chaque partie. Saisons : janvier–juin et juillet–décembre."
+        actions={
+          <Link href="/championnats" className={buttonVariants({ variant: "outline" })}>
+            <TrophyIcon aria-hidden /> Phases finales
+          </Link>
+        }
       />
       <Leaderboard />
     </div>

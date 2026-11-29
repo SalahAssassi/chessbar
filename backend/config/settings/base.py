@@ -39,6 +39,7 @@ LOCAL_APPS = [
     "apps.ratings",
     "apps.loyalty",
     "apps.notifications",
+    "apps.championships",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -145,6 +146,8 @@ SPECTACULAR_SETTINGS = {
         "PaymentStatusEnum": "apps.payments.models.Payment.Status",
         "CourseStatusEnum": "apps.academy.models.Course.Status",
         "OrganizerApplicationStatusEnum": "apps.accounts.models.OrganizerApplication.Status",
+        "SeasonFinalKindEnum": "apps.championships.models.SeasonFinal.Kind",
+        "QualificationReasonEnum": "apps.championships.models.Qualification.Reason",
     },
 }
 

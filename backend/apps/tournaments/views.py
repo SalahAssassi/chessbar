@@ -50,7 +50,7 @@ class TournamentViewSet(viewsets.ModelViewSet):
     }
 
     def get_queryset(self):
-        qs = Tournament.objects.select_related("venue", "organizer")
+        qs = Tournament.objects.select_related("venue", "organizer", "season_final")
         user = self.request.user
         if user.is_authenticated and user.is_staff:
             return qs
@@ -171,7 +171,7 @@ class TournamentViewSet(viewsets.ModelViewSet):
         qs = (
             Registration.objects.filter(player=request.user)
             .exclude(status=Registration.Status.CANCELLED)
-            .select_related("tournament__venue")
+            .select_related("tournament__venue", "tournament__season_final")
             .order_by("-tournament__starts_at")
         )
         page = self.paginate_queryset(qs)
@@ -191,7 +191,7 @@ class TournamentViewSet(viewsets.ModelViewSet):
         """Organisateur : mes tournois, tous statuts, les plus récents d'abord."""
         qs = (
             Tournament.objects.filter(organizer=request.user)
-            .select_related("venue")
+            .select_related("venue", "season_final")
             .order_by("-starts_at")
         )
         page = self.paginate_queryset(qs)

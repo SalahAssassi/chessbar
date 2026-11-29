@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.venues.models import Venue
@@ -12,8 +13,18 @@ class VenueMiniSerializer(serializers.ModelSerializer):
         fields = ["id", "slug", "name", "city", "address", "latitude", "longitude"]
 
 
+class FinalInfoSerializer(serializers.Serializer):
+    """Phase finale de saison (app championships) : tournoi réservé aux qualifiés."""
+
+    id = serializers.IntegerField()
+    kind = serializers.CharField()
+    kind_label = serializers.CharField(source="get_kind_display")
+    city = serializers.CharField()
+
+
 class TournamentSerializer(serializers.ModelSerializer):
     venue = VenueMiniSerializer(read_only=True)
+    final = serializers.SerializerMethodField()
     venue_id = serializers.PrimaryKeyRelatedField(
         source="venue",
         queryset=Venue.objects.filter(status=Venue.Status.ACTIVE),
@@ -43,8 +54,14 @@ class TournamentSerializer(serializers.ModelSerializer):
             "swiss_rounds",
             "status",
             "venue_approved",
+            "final",
         ]
         read_only_fields = ["slug", "venue_approved"]
+
+    @extend_schema_field(FinalInfoSerializer(allow_null=True))
+    def get_final(self, obj):
+        final = getattr(obj, "season_final", None)
+        return FinalInfoSerializer(final).data if final else None
 
     # Les autres statuts passent par les actions (lancer, annuler) ou la fin du tournoi
     EDITABLE_STATUSES = {Tournament.Status.DRAFT, Tournament.Status.PUBLISHED}

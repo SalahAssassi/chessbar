@@ -57,6 +57,55 @@ export type Tournament = {
   swiss_rounds: number;
   status: TournamentStatus;
   venue_approved: boolean;
+  /** Phase finale de saison : tournoi réservé aux joueurs qualifiés. */
+  final: FinalInfo | null;
+};
+
+export type FinalKind = "city_championship" | "legends";
+
+export type FinalInfo = { id: number; kind: FinalKind; kind_label: string; city: string };
+
+export type PublicPlayer = { name: string; public_id: string };
+
+export type SeasonFinal = {
+  id: number;
+  kind: FinalKind;
+  kind_label: string;
+  city: string;
+  season: number;
+  season_name: string;
+  tournament: {
+    slug: string;
+    title: string;
+    starts_at: string;
+    status: TournamentStatus;
+    ticket_price_cents: number;
+    venue_name: string;
+    venue_city: string;
+  };
+  winner: PublicPlayer | null;
+  qualifiers_count: number;
+};
+
+export type QualificationReason = "city_top" | "bar_champion" | "title_holder";
+
+export type SeasonFinalDetail = SeasonFinal & {
+  qualifications: {
+    player: PublicPlayer;
+    reason: QualificationReason;
+    reason_label: string;
+    rank: number | null;
+    rating: number;
+    venue_name: string | null;
+  }[];
+};
+
+export type MyQualification = {
+  final: SeasonFinal;
+  reason: QualificationReason;
+  reason_label: string;
+  rank: number | null;
+  free_entry: boolean;
 };
 
 export type Game = {

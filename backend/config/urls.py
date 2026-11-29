@@ -18,6 +18,7 @@ api_v1 = [
     path("ratings/", include("apps.ratings.urls")),
     path("loyalty/", include("apps.loyalty.urls")),
     path("notifications/", include("apps.notifications.urls")),
+    path("championships/", include("apps.championships.urls")),
 ]
 
 urlpatterns = [
