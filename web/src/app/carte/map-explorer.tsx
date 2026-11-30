@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { LoaderIcon, MapPinIcon, XIcon } from "lucide-react";
+import { LoaderIcon, MapIcon, MapPinIcon, XIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
@@ -19,6 +19,8 @@ import {
   fetchAllVenues,
   filtersError,
   type MapFilters,
+  type MapPoint,
+  previewPosition,
   toPoints,
   upcomingTournaments,
 } from "./data";
@@ -28,6 +30,46 @@ const VenueMap = dynamic(() => import("./venue-map"), {
   ssr: false,
   loading: () => <Skeleton className="size-full rounded-none" />,
 });
+
+/** Précharge le code de la carte dès que l'on s'apprête à toucher le bouton. */
+const preloadMap = () => void import("./venue-map");
+
+/**
+ * Aperçu léger à la place de la carte : les bars en points laiton sur le motif d'échiquier,
+ * sans bibliothèque cartographique ni fond de carte à télécharger. La vraie carte
+ * (MapLibre, lourde sur mobile) ne se charge que si l'on touche « Afficher la carte ».
+ */
+function MapPreview({ points, onShow }: { points: MapPoint[]; onShow: () => void }) {
+  return (
+    <div className="relative size-full overflow-hidden bg-muted/40 bg-chess">
+      <div aria-hidden className="absolute inset-4">
+        {points.map((p) => {
+          const { x, y } = previewPosition(p.latitude, p.longitude);
+          return (
+            <span
+              key={p.slug}
+              className={cn(
+                "absolute size-2.5 -translate-1/2 rounded-full ring-2 ring-background",
+                p.upcoming > 0 ? "bg-brass" : "bg-muted-foreground/60",
+              )}
+              style={{ left: `${x}%`, top: `${y}%` }}
+            />
+          );
+        })}
+      </div>
+      <div className="absolute inset-0 grid place-items-center p-4">
+        <div className="flex flex-col items-center gap-2 rounded-xl surface px-5 py-4 text-center">
+          <Button size="lg" onClick={onShow} onPointerEnter={preloadMap} onFocus={preloadMap}>
+            <MapIcon aria-hidden /> Afficher la carte
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            Carte interactive de l&apos;Europe : chargée à la demande.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function UpcomingTournaments({ venue }: { venue: Venue }) {
   const { data, isPending, error, refetch } = useQuery({
@@ -104,6 +146,7 @@ export function MapExplorer() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
+  const [showMap, setShowMap] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const items = useRef(new Map<string, HTMLButtonElement>());
   const returnFocus = useRef<string | null>(null);
@@ -267,16 +310,24 @@ export function MapExplorer() {
       <div
         role="region"
         aria-label="Carte des bars partenaires (la liste propose les mêmes bars)"
-        className="relative order-1 h-[55dvh] lg:order-2 lg:h-auto"
+        className={cn(
+          "relative order-1 lg:order-2 lg:h-auto",
+          // Aperçu plus bas sur mobile : la liste des bars est visible tout de suite
+          showMap ? "h-[55dvh]" : "h-56",
+        )}
       >
-        <VenueMap
-          points={points}
-          selected={selected}
-          onSelect={setSelected}
-          onReady={() => setMapReady(true)}
-        />
+        {showMap ? (
+          <VenueMap
+            points={points}
+            selected={selected}
+            onSelect={setSelected}
+            onReady={() => setMapReady(true)}
+          />
+        ) : (
+          <MapPreview points={points} onShow={() => setShowMap(true)} />
+        )}
         {/* Le fond de carte peut mettre plusieurs secondes à arriver sur mobile */}
-        {mapReady ? null : (
+        {!showMap || mapReady ? null : (
           <div
             role="status"
             className="pointer-events-none absolute inset-0 grid place-items-center bg-muted/60"
