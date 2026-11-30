@@ -1,9 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CopyIcon, MedalIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, MedalIcon } from "lucide-react";
 import QRCode from "qrcode";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Knight } from "@/components/chess/pieces";
@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { api } from "@/lib/api";
 import { euros, formatDate, plural } from "@/lib/format";
 import type { PlayerCard, ReferralSummary } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 function QrCode({ value, label }: { value: string; label: string }) {
   const [svg, setSvg] = useState<string>();
@@ -38,25 +39,39 @@ function QrCode({ value, label }: { value: string; label: string }) {
 }
 
 function CopyField({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <div className="flex items-center gap-2">
-      <code className="flex-1 truncate rounded-md border bg-muted px-3 py-2 text-sm" title={value}>
+      <code
+        className={cn(
+          "flex-1 truncate rounded-md border bg-muted px-3 py-2 text-sm transition-colors duration-300",
+          copied && "border-success/60",
+        )}
+        title={value}
+      >
         {value}
       </code>
       <Button
         variant="outline"
         size="icon"
-        aria-label={`Copier ${label}`}
+        aria-label={copied ? `${label} copié` : `Copier ${label}`}
+        className={cn(copied && "border-success/60 text-success hover:text-success")}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(value);
             toast.success("Copié !");
+            setCopied(true);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => setCopied(false), 2000);
           } catch {
             toast.error("Copie impossible : sélectionne le texte manuellement.");
           }
         }}
       >
-        <CopyIcon />
+        {/* La coche remplace l'icône deux secondes : confirmation visible sans quitter le champ */}
+        {copied ? <CheckIcon key="ok" className="animate-pop-in" /> : <CopyIcon key="copy" />}
       </Button>
     </div>
   );

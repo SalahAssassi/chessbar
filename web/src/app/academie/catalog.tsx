@@ -71,9 +71,9 @@ export function Catalog() {
               </h2>
               <p className="text-muted-foreground">{INTROS[level]}</p>
             </div>
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="reveal-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((course) => (
-                <li key={course.slug}>
+                <li key={course.slug} className="reveal">
                   <CourseCard course={course} />
                 </li>
               ))}

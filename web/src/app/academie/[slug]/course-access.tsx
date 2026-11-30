@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileTextIcon, LockIcon, PlayCircleIcon, PuzzleIcon } from "lucide-react";
+import { FileTextIcon, LoaderIcon, LockIcon, PlayCircleIcon, PuzzleIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -169,6 +169,7 @@ export function CourseAccess({ slug }: { slug: string }) {
                   disabled={buy.isPending || (c.price_cents > 0 && !waiver)}
                   onClick={() => buy.mutate(c.price_cents === 0)}
                 >
+                  {buy.isPending ? <LoaderIcon className="animate-spin" aria-hidden /> : null}
                   {c.price_cents ? "Acheter le cours" : "Suivre ce cours gratuitement"}
                 </Button>
               </>

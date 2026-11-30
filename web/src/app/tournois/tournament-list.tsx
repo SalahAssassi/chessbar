@@ -110,9 +110,9 @@ export function TournamentList() {
           {groupByDay(tournaments).map(([day, items]) => (
             <section key={day} aria-label={day} className="space-y-3">
               <h2 className="text-xl capitalize">{day}</h2>
-              <ul className="grid gap-3 md:grid-cols-2">
+              <ul className="reveal-stagger grid gap-3 md:grid-cols-2">
                 {items.map((t) => (
-                  <li key={t.slug}>
+                  <li key={t.slug} className="reveal">
                     <TournamentCard tournament={t} />
                   </li>
                 ))}

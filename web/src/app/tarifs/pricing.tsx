@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon, LoaderIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -45,7 +45,13 @@ function BuyButton({ path, label, featured }: { path: string; label: string; fea
       disabled={checkout.isPending}
       onClick={() => checkout.mutate()}
     >
-      {checkout.isPending ? "Redirection vers le paiement…" : label}
+      {checkout.isPending ? (
+        <>
+          <LoaderIcon className="animate-spin" aria-hidden /> Redirection vers le paiement…
+        </>
+      ) : (
+        label
+      )}
     </Button>
   );
 }
@@ -76,9 +82,9 @@ export function Pricing() {
         ) : plans.error ? (
           <ErrorState error={plans.error} onRetry={() => plans.refetch()} />
         ) : (
-          <ul className="grid gap-4 md:grid-cols-2">
+          <ul className="reveal-stagger grid gap-4 md:grid-cols-2">
             {plans.data.map((plan, i) => (
-              <li key={plan.id}>
+              <li key={plan.id} className="reveal">
                 <Card
                   className={
                     i === plans.data.length - 1
@@ -138,9 +144,9 @@ export function Pricing() {
         ) : packs.error ? (
           <ErrorState error={packs.error} onRetry={() => packs.refetch()} />
         ) : (
-          <ul className="grid gap-4 md:grid-cols-2">
+          <ul className="reveal-stagger grid gap-4 md:grid-cols-2">
             {packs.data.map((pack) => (
-              <li key={pack.id}>
+              <li key={pack.id} className="reveal">
                 <Card>
                   <CardHeader>
                     <CardTitle className="font-heading text-2xl">{pack.tickets} tickets</CardTitle>

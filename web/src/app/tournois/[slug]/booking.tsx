@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2Icon, CreditCardIcon, LoaderIcon, TicketIcon, CrownIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { priceLabel } from "@/components/tournaments/tournament-card";
@@ -23,6 +23,7 @@ import type {
   Tournament,
   Wallet,
 } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const METHOD_LABELS: Record<PaymentMethod, string> = {
   free: "inscription gratuite",
@@ -37,6 +38,24 @@ const STATUS_MESSAGES: Partial<Record<Tournament["status"], string>> = {
   cancelled: "Ce tournoi a été annulé.",
   draft: "Ce tournoi n'est pas encore ouvert aux inscriptions.",
 };
+
+/** Contenu d'un bouton pendant l'action : sablier qui tourne et libellé explicite. */
+function Busy({
+  when,
+  label,
+  children,
+}: {
+  when: boolean;
+  label: string;
+  children: React.ReactNode;
+}) {
+  if (!when) return children;
+  return (
+    <>
+      <LoaderIcon className="animate-spin" aria-hidden /> {label}
+    </>
+  );
+}
 
 function useRegistration(slug: string, enabled: boolean, waitingPayment: boolean) {
   return useQuery({
@@ -88,6 +107,8 @@ export function Booking({ tournament }: { tournament: Tournament }) {
     queryFn: () => api<SubscriptionStatus>("ticketing/subscription"),
   });
 
+  // Place tout juste réservée : la confirmation apparaît avec une petite animation
+  const [justBooked, setJustBooked] = useState(false);
   const announced = useRef(false);
   useEffect(() => {
     if (announced.current || !returning) return;
@@ -122,6 +143,7 @@ export function Booking({ tournament }: { tournament: Tournament }) {
     },
     onSuccess: (kind) => {
       if (kind === "redirect") return;
+      setJustBooked(kind !== "unregister");
       toast.success(kind === "unregister" ? "Tu es désinscrit." : "Ta place est réservée !");
       refresh();
     },
@@ -132,6 +154,7 @@ export function Booking({ tournament }: { tournament: Tournament }) {
   const statusMessage = STATUS_MESSAGES[tournament.status];
   const reg = registration.data;
   const busy = action.isPending;
+  const pending = action.isPending ? action.variables : undefined;
 
   let body: React.ReactNode;
   if (
@@ -142,9 +165,13 @@ export function Booking({ tournament }: { tournament: Tournament }) {
     body = <Skeleton className="h-24 w-full" />;
   } else if (reg?.status === "confirmed") {
     body = (
-      <div className="space-y-3">
+      <div
+        className={cn("space-y-3", justBooked && "animate-in duration-300 fade-in-0")}
+        aria-live="polite"
+      >
         <p className="flex items-center gap-2 font-medium text-success">
-          <CheckCircle2Icon className="size-5" aria-hidden /> Tu es inscrit
+          <CheckCircle2Icon className={cn("size-5", justBooked && "animate-pop-in")} aria-hidden />{" "}
+          Tu es inscrit
         </p>
         <p className="text-sm text-muted-foreground">
           Réservé avec {METHOD_LABELS[reg.payment_method]}.
@@ -161,7 +188,9 @@ export function Booking({ tournament }: { tournament: Tournament }) {
               if (window.confirm(warning)) action.mutate("unregister");
             }}
           >
-            Me désinscrire
+            <Busy when={pending === "unregister"} label="Désinscription…">
+              Me désinscrire
+            </Busy>
           </Button>
         ) : null}
       </div>
@@ -175,7 +204,9 @@ export function Booking({ tournament }: { tournament: Tournament }) {
         </p>
         {returning !== "ok" ? (
           <Button disabled={busy} onClick={() => action.mutate("card")}>
-            Reprendre le paiement
+            <Busy when={pending === "card"} label="Redirection vers le paiement…">
+              Reprendre le paiement
+            </Busy>
           </Button>
         ) : null}
       </div>
@@ -224,7 +255,9 @@ export function Booking({ tournament }: { tournament: Tournament }) {
           </p>
         ) : null}
         <Button size="lg" className="w-full" disabled={busy} onClick={() => action.mutate("free")}>
-          {freeEntry ? "Réserver ma place (offerte)" : "Réserver ma place (gratuit)"}
+          <Busy when={pending === "free"} label="Réservation…">
+            {freeEntry ? "Réserver ma place (offerte)" : "Réserver ma place (gratuit)"}
+          </Busy>
         </Button>
       </div>
     );
@@ -234,7 +267,10 @@ export function Booking({ tournament }: { tournament: Tournament }) {
     body = (
       <div className="space-y-2">
         <Button size="lg" className="w-full" disabled={busy} onClick={() => action.mutate("card")}>
-          <CreditCardIcon aria-hidden /> Payer {priceLabel(tournament.ticket_price_cents)} par carte
+          <Busy when={pending === "card"} label="Redirection vers le paiement…">
+            <CreditCardIcon aria-hidden /> Payer {priceLabel(tournament.ticket_price_cents)} par
+            carte
+          </Busy>
         </Button>
         {tickets > 0 ? (
           <Button
@@ -244,7 +280,9 @@ export function Booking({ tournament }: { tournament: Tournament }) {
             disabled={busy}
             onClick={() => action.mutate("ticket")}
           >
-            <TicketIcon aria-hidden /> Utiliser un ticket ({plural(tickets, "restant")})
+            <Busy when={pending === "ticket"} label="Réservation…">
+              <TicketIcon aria-hidden /> Utiliser un ticket ({plural(tickets, "restant")})
+            </Busy>
           </Button>
         ) : null}
         {remaining > 0 ? (
@@ -255,7 +293,9 @@ export function Booking({ tournament }: { tournament: Tournament }) {
             disabled={busy}
             onClick={() => action.mutate("subscription")}
           >
-            <CrownIcon aria-hidden /> Inclus dans mon abonnement ({remaining} ce mois-ci)
+            <Busy when={pending === "subscription"} label="Réservation…">
+              <CrownIcon aria-hidden /> Inclus dans mon abonnement ({remaining} ce mois-ci)
+            </Busy>
           </Button>
         ) : null}
         {!tickets && !remaining ? (

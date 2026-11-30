@@ -192,6 +192,35 @@
   }
 }
 
+/* ——— Mouvement (U4) : discret, et jamais quand l'utilisateur demande moins d'animations ——— */
+@theme {
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-page-in: page-in 320ms var(--ease-out-soft) backwards;
+  --animate-pop-in: pop-in 260ms var(--ease-out-soft) backwards;
+
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+}
+
+/* Apparition au défilement des éléments .reveal : voir components/reveal-on-scroll.tsx.
+   Léger décalage entre les cartes d'une même rangée (lu par le script). */
+.reveal-stagger > :nth-child(3n + 2) {
+  --reveal-delay: 80ms;
+}
+.reveal-stagger > :nth-child(3n) {
+  --reveal-delay: 160ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
