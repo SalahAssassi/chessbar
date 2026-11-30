@@ -1,12 +1,15 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { formatDate } from "@/lib/format";
 
 type Point = { played_at: string; rating: number };
 
+/** Largeur de dessin maximale ; en dessous, le graphique suit la largeur réelle
+ *  pour que les textes gardent leur taille (11 px) sur téléphone. */
 const WIDTH = 640;
+const MIN_WIDTH = 280;
 const HEIGHT = 220;
 const PAD = { top: 16, right: 56, bottom: 28, left: 44 };
 
@@ -32,20 +35,32 @@ export function EloChart({ history }: { history: Point[] }) {
   const id = useId();
   const svg = useRef<SVGSVGElement>(null);
   const [active, setActive] = useState<number | null>(null);
+  const [width, setWidth] = useState(WIDTH);
+
+  useEffect(() => {
+    const box = svg.current?.parentElement;
+    if (!box || !("ResizeObserver" in window)) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const available = Math.round(entry.contentRect.width);
+      setWidth(Math.max(MIN_WIDTH, Math.min(WIDTH, available)));
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
 
   const geometry = useMemo(() => {
     const ratings = history.map((p) => p.rating);
     const ticks = niceTicks(Math.min(...ratings), Math.max(...ratings));
     const yMin = ticks[0];
     const yMax = ticks[ticks.length - 1];
-    const innerW = WIDTH - PAD.left - PAD.right;
+    const innerW = width - PAD.left - PAD.right;
     const innerH = HEIGHT - PAD.top - PAD.bottom;
     const x = (i: number) =>
       PAD.left + (history.length === 1 ? innerW / 2 : (i / (history.length - 1)) * innerW);
     const y = (v: number) => PAD.top + innerH - ((v - yMin) / (yMax - yMin || 1)) * innerH;
     const path = history.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.rating)}`).join(" ");
     return { ticks, x, y, path };
-  }, [history]);
+  }, [history, width]);
 
   if (history.length < 2) {
     return (
@@ -63,7 +78,7 @@ export function EloChart({ history }: { history: Point[] }) {
     const box = svg.current?.getBoundingClientRect();
     if (!box) return;
     const ratio = (event.clientX - box.left) / box.width;
-    const position = ratio * WIDTH;
+    const position = ratio * width;
     let nearest = 0;
     for (let i = 1; i < history.length; i++) {
       if (Math.abs(x(i) - position) < Math.abs(x(nearest) - position)) nearest = i;
@@ -83,7 +98,7 @@ export function EloChart({ history }: { history: Point[] }) {
       <div className="relative">
         <svg
           ref={svg}
-          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+          viewBox={`0 0 ${width} ${HEIGHT}`}
           className="h-auto w-full touch-none select-none"
           role="img"
           aria-labelledby={`${id}-titre`}
@@ -100,7 +115,7 @@ export function EloChart({ history }: { history: Point[] }) {
             <g key={t}>
               <line
                 x1={PAD.left}
-                x2={WIDTH - PAD.right}
+                x2={width - PAD.right}
                 y1={y(t)}
                 y2={y(t)}
                 className="stroke-border"
@@ -121,7 +136,7 @@ export function EloChart({ history }: { history: Point[] }) {
             {formatDate(history[0].played_at)}
           </text>
           <text
-            x={WIDTH - PAD.right}
+            x={width - PAD.right}
             y={HEIGHT - 6}
             textAnchor="end"
             className="fill-muted-foreground text-[11px]"
@@ -171,7 +186,7 @@ export function EloChart({ history }: { history: Point[] }) {
             role="status"
             className="pointer-events-none absolute top-0 rounded-md border bg-popover px-2 py-1 text-xs shadow-md"
             style={{
-              left: `${(x(active) / WIDTH) * 100}%`,
+              left: `${(x(active) / width) * 100}%`,
               transform: `translateX(${active > last / 2 ? "-105%" : "5%"})`,
             }}
           >
@@ -181,7 +196,9 @@ export function EloChart({ history }: { history: Point[] }) {
         ) : null}
       </div>
       <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground">Voir les valeurs</summary>
+        <summary className="cursor-pointer py-1 text-muted-foreground pointer-coarse:py-3">
+          Voir les valeurs
+        </summary>
         <table className="mt-2 w-full max-w-sm">
           <thead>
             <tr className="text-left text-muted-foreground">

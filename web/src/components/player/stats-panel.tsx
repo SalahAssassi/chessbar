@@ -84,7 +84,7 @@ function SummaryRow({ label, s, icon: Icon }: { label: string; s: Summary; icon?
 export function StatsPanel({ stats }: { stats: PlayerStats }) {
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile label="Elo" value={stats.rating} hint={`Meilleur : ${stats.peak_rating}`} />
         <Tile label="Parties classées" value={stats.overall.games} />
         <Tile label="Victoires" value={pct(stats.overall.win_rate)} />

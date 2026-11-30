@@ -101,7 +101,10 @@ async function TournamentDetail({ params }: Pick<PageProps<"/tournois/[slug]">, 
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <nav aria-label="Fil d'Ariane" className="mb-4 text-sm text-muted-foreground">
-        <Link href="/tournois" className="hover:text-foreground">
+        <Link
+          href="/tournois"
+          className="hover:text-foreground pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+        >
           Tournois
         </Link>{" "}
         / <span aria-current="page">{tournament.title}</span>

@@ -39,7 +39,10 @@ async function FinalsList() {
         title="Aucune phase finale pour l'instant"
         description="Les championnats sont annoncés à la fin de chaque saison. Joue des tournois pour grimper au classement de ta ville !"
         action={
-          <Link href="/classements" className="text-link underline">
+          <Link
+            href="/classements"
+            className="text-link underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+          >
             Voir les classements
           </Link>
         }

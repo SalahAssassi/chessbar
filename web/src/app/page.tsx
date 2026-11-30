@@ -26,7 +26,7 @@ const FEATURES = [
 export default function HomePage() {
   return (
     <>
-      <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:grid-cols-2 md:py-24">
+      <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:py-24 lg:grid-cols-2">
         <div className="space-y-6">
           <p className="text-sm font-semibold tracking-widest text-brass uppercase">
             Échecs · bars · communauté

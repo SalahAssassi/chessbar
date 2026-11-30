@@ -132,20 +132,20 @@ export function SiteHeader() {
       </a>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
         <Logo />
-        <nav aria-label="Navigation principale" className="hidden md:block">
+        <nav aria-label="Navigation principale" className="hidden lg:block">
           <Suspense fallback={<NavLinks />}>
             <CurrentNavLinks />
           </Suspense>
         </nav>
         <div className="flex items-center gap-1">
           <ThemeToggle />
-          <div className="hidden md:block">
+          <div className="hidden lg:block">
             <UserArea />
           </div>
           <Button
             variant="ghost"
             size="icon"
-            className="md:hidden"
+            className="lg:hidden"
             aria-expanded={open}
             aria-controls="menu-mobile"
             aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
@@ -156,14 +156,14 @@ export function SiteHeader() {
         </div>
       </div>
       {open ? (
-        <nav id="menu-mobile" aria-label="Navigation mobile" className="border-t md:hidden">
+        <nav id="menu-mobile" aria-label="Navigation mobile" className="border-t lg:hidden">
           <ul className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-3">
             {NAV.map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}
                   onClick={() => setOpen(false)}
-                  className="block rounded-md px-3 py-2 hover:bg-muted"
+                  className="block rounded-md px-3 py-2.5 hover:bg-muted"
                 >
                   {item.label}
                 </Link>

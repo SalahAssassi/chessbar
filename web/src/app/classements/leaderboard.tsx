@@ -107,7 +107,10 @@ export function Leaderboard() {
                   <tr key={row.public_id} className="border-t">
                     <td className="px-4 py-2 font-medium tabular-nums">{row.rank}</td>
                     <th scope="row" className="px-4 py-2 text-left font-normal">
-                      <Link href={`/joueurs/${row.public_id}`} className="hover:text-brass">
+                      <Link
+                        href={`/joueurs/${row.public_id}`}
+                        className="hover:text-brass pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                      >
                         {row.name}
                       </Link>
                     </th>

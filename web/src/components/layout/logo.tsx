@@ -4,7 +4,11 @@ import { Knight } from "@/components/chess/pieces";
 
 export function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2 rounded-md" aria-label="ChessBar, accueil">
+    <Link
+      href="/"
+      className="flex items-center gap-2 rounded-md pointer-coarse:min-h-11"
+      aria-label="ChessBar, accueil"
+    >
       <span className="grid size-9 place-items-center rounded-lg bg-brass text-ink">
         <Knight className="size-6" />
       </span>

@@ -142,9 +142,37 @@
     /* Chiffres alignés en colonnes (classements, rapports) */
     font-variant-numeric: tabular-nums;
   }
+  /* Écran tactile : champs et listes déroulantes de 44 px minimum, cases plus grandes */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"]),
+    select {
+      min-height: 2.75rem;
+    }
+    input[type="checkbox"],
+    input[type="radio"] {
+      width: 1.25rem;
+      height: 1.25rem;
+      flex-shrink: 0;
+    }
+  }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;
   }
+}
+
+/* Carte des bars (MapLibre) : boutons de zoom de 44 px au doigt, crédits qui restent
+   dans le cadre de la carte sur petit écran au lieu de déborder */
+@media (pointer: coarse) {
+  .maplibregl-map .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+}
+.maplibregl-ctrl-bottom-right {
+  max-width: 100%;
+}
+.maplibregl-ctrl-attrib-inner {
+  white-space: normal;
 }
 
 @utility bg-chess {
