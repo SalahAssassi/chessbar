@@ -14,13 +14,11 @@ import Map, {
   Source,
 } from "react-map-gl/maplibre";
 
-import type { MapPoint } from "./data";
+import { EUROPE_BOUNDS, type MapPoint } from "./data";
 
 // Worker copié dans public/ par scripts/copy-maplibre-worker.mjs
 setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 
-/** Carte cadrée sur tout le continent européen. */
-const EUROPE_BOUNDS: [number, number, number, number] = [-25, 34, 45, 72]; // ouest, sud, est, nord
 const STYLES = {
   dark: "https://tiles.openfreemap.org/styles/dark",
   light: "https://tiles.openfreemap.org/styles/positron",

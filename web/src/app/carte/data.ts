@@ -14,6 +14,24 @@ export type MapPoint = {
   upcoming: number;
 };
 
+/** Carte cadrée sur tout le continent européen : ouest, sud, est, nord. */
+export const EUROPE_BOUNDS: [number, number, number, number] = [-25, 34, 45, 72];
+
+const mercatorY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+
+/**
+ * Position d'un bar dans l'aperçu de la carte, en % de la largeur et de la hauteur
+ * (même projection que la vraie carte, sans aucun téléchargement).
+ */
+export function previewPosition(latitude: number, longitude: number): { x: number; y: number } {
+  const [west, south, east, north] = EUROPE_BOUNDS;
+  const clamp = (v: number) => Math.min(100, Math.max(0, v));
+  const x = ((longitude - west) / (east - west)) * 100;
+  const y =
+    ((mercatorY(north) - mercatorY(latitude)) / (mercatorY(north) - mercatorY(south))) * 100;
+  return { x: clamp(x), y: clamp(y) };
+}
+
 /** Message d'erreur des filtres, ou null s'ils sont valides. */
 export function filtersError({ from, to }: MapFilters): string | null {
   return from && to && to < from ? "La date de fin précède la date de début." : null;

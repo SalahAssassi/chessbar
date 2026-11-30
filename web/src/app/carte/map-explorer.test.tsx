@@ -112,6 +112,11 @@ function renderExplorer() {
 
 const list = () => screen.getByRole("region", { name: "Liste des bars" });
 
+async function showMap(user = userEvent.setup()) {
+  await user.click(screen.getByRole("button", { name: "Afficher la carte" }));
+  return screen.findByTestId("map");
+}
+
 beforeEach(() => {
   vi.stubGlobal(
     "matchMedia",
@@ -126,6 +131,18 @@ afterEach(() => {
 });
 
 describe("Carte des bars", () => {
+  it("montre la liste et un aperçu léger ; la carte ne se charge qu'à la demande", async () => {
+    routeApi({ venues: () => page([FOU, TOUR]) });
+    renderExplorer();
+
+    expect(await within(list()).findByText("Le Fou")).toBeTruthy();
+    expect(screen.queryByTestId("map")).toBeNull();
+
+    const map = await showMap();
+    expect(within(map).getAllByRole("button")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Afficher la carte" })).toBeNull();
+  });
+
   it("charge toutes les pages et garde dans la liste les bars sans coordonnées", async () => {
     routeApi({
       venues: (p) => (p.get("page") === "1" ? page([TOUR, FOU], "page2") : page([SANS_GPS])),
@@ -138,7 +155,7 @@ describe("Carte des bars", () => {
     expect(within(list()).getByText("Paris · 3 tournois à venir")).toBeTruthy();
     expect(calls("venues").map((p) => p.get("page"))).toEqual(["1", "2"]);
 
-    const markers = within(screen.getByTestId("map")).getAllByRole("button");
+    const markers = within(await showMap()).getAllByRole("button");
     expect(markers.map((m) => m.textContent)).toEqual([
       "marqueur la-tour 45.76,4.83",
       "marqueur le-fou 48.86,2.35",
@@ -243,6 +260,7 @@ describe("Carte des bars", () => {
     renderExplorer();
     await within(list()).findByText("La Tour");
 
+    await showMap(user);
     await user.click(screen.getByRole("button", { name: /marqueur la-tour/ }));
 
     expect(await screen.findByRole("heading", { name: "La Tour" })).toBeTruthy();
@@ -257,6 +275,19 @@ describe("Carte des bars", () => {
     await user.click(await within(list()).findByRole("button", { name: /Sans GPS/ }));
 
     expect(await screen.findByText("Position non renseignée sur la carte.")).toBeTruthy();
-    expect(within(screen.getByTestId("map")).queryAllByRole("button")).toHaveLength(0);
+    expect(within(await showMap(user)).queryAllByRole("button")).toHaveLength(0);
+  });
+});
+
+describe("aperçu de la carte", () => {
+  it("place les bars dans le cadre Europe avec la projection de la carte", async () => {
+    const { previewPosition } = await import("./data");
+    expect(previewPosition(72, -25)).toEqual({ x: 0, y: 0 });
+    expect(previewPosition(34, 45)).toEqual({ x: 100, y: 100 });
+    const paris = previewPosition(48.86, 2.35);
+    expect(paris.x).toBeCloseTo(39.1, 1);
+    // Mercator (comme la carte) : le nord est étiré, Paris descend à ~71 % (61 % à plat)
+    expect(paris.y).toBeCloseTo(71.2, 0);
+    expect(previewPosition(80, 60)).toEqual({ x: 100, y: 0 });
   });
 });
