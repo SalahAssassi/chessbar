@@ -13,6 +13,7 @@ import {
   TicketsCard,
 } from '@/components/player-space';
 import { AppText, Button, Card, ErrorState, LoadingState, Screen } from '@/components/ui';
+import { useUnread } from '@/hooks/use-unread';
 import { errorMessage } from '@/lib/api';
 import { ME_KEY, useAuth, useMe } from '@/lib/auth';
 import { SITE_URL } from '@/lib/config';
@@ -24,11 +25,14 @@ export default function PlayerSpaceScreen() {
   const { status, sessionExpired, logout } = useAuth();
   const me = useMe();
   const [refreshing, setRefreshing] = useState(false);
+  const unread = useUnread();
 
   async function refresh() {
     setRefreshing(true);
     await Promise.all(
-      [ME_KEY, ...PLAYER_QUERIES].map((queryKey) => client.invalidateQueries({ queryKey })),
+      [ME_KEY, ['unread'], ...PLAYER_QUERIES].map((queryKey) =>
+        client.invalidateQueries({ queryKey }),
+      ),
     );
     setRefreshing(false);
   }
@@ -75,6 +79,13 @@ export default function PlayerSpaceScreen() {
             {me.data.city ? ` · ${me.data.city}` : ''}
           </AppText>
           <MyPlayerCard />
+          <Button
+            label={
+              unread ? `Notifications (${unread} non lue${unread > 1 ? 's' : ''})` : 'Notifications'
+            }
+            variant="outline"
+            onPress={() => router.push('/notifications')}
+          />
           <Button
             label="Parrainage et badges"
             variant="outline"

@@ -120,6 +120,10 @@ function Navigation() {
             options={{ title: 'Leçon', headerBackTitle: 'Retour' }}
           />
           <Stack.Screen
+            name="notifications"
+            options={{ title: 'Notifications', headerBackTitle: 'Retour' }}
+          />
+          <Stack.Screen
             name="fidelite"
             options={{ title: 'Parrainage et badges', headerBackTitle: 'Retour' }}
           />

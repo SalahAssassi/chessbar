@@ -1,10 +1,13 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { useTheme } from '@/hooks/use-theme';
+import { useUnread } from '@/hooks/use-unread';
+import { badgeText } from '@/lib/notifications';
 
 /** Barre d'onglets native : accueil, tournois, carte, académie et espace joueur. */
 export default function TabsLayout() {
   const t = useTheme();
+  const unread = badgeText(useUnread());
   return (
     <NativeTabs
       backgroundColor={t.surface}
@@ -30,6 +33,8 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="compte">
         <NativeTabs.Trigger.Label>Mon espace</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="person.crop.circle" md="account_circle" />
+        {/* Notifications non lues */}
+        <NativeTabs.Trigger.Badge hidden={!unread}>{unread}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
