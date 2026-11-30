@@ -30,10 +30,20 @@ export default function HomeScreen() {
             </>
           ) : null}
           <AppText variant="muted">
-            Réserve ta place dans un bar près de chez toi. La carte des bars et ton espace joueur
-            arrivent dans les prochaines versions de l&apos;application.
+            Réserve ta place dans un bar près de chez toi, suis ton Elo et progresse avec
+            l&apos;académie.
           </AppText>
           <Button label="Voir les prochains tournois" onPress={() => router.push('/tournois')} />
+          <Button
+            label="Trouver un bar près de moi"
+            variant="outline"
+            onPress={() => router.push('/carte')}
+          />
+          <Button
+            label="Mon espace joueur"
+            variant="outline"
+            onPress={() => router.push('/compte')}
+          />
         </Card>
       ) : (
         <Card>

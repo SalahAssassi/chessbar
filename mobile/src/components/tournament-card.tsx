@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui';
 import { Fonts, Palette, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { dateParts, formatDateTime, plural, priceLabel } from '@/lib/format';
+import { appear } from '@/lib/motion';
 import { spotsLabel } from '@/lib/tournaments';
 import type { Tournament } from '@/lib/types';
 
@@ -29,47 +31,49 @@ export function TournamentCard({ tournament }: { tournament: Tournament }) {
   const price = priceLabel(tournament.ticket_price_cents);
   const spots = spotsLabel(tournament);
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={[
-        tournament.title,
-        formatDateTime(tournament.starts_at),
-        `${tournament.venue.name}, ${tournament.venue.city}`,
-        price,
-        spots,
-      ]
-        .filter(Boolean)
-        .join(', ')}
-      accessibilityHint="Ouvre la fiche du tournoi"
-      onPress={() =>
-        router.push({ pathname: '/tournois/[slug]', params: { slug: tournament.slug } })
-      }
-      style={({ pressed }) => [
-        styles.card,
-        { backgroundColor: t.surface, borderColor: pressed ? t.accent : t.border },
-      ]}
-    >
-      <View style={[styles.date, { borderColor: t.border }]}>
-        <Text style={[styles.day, { color: t.accent }]}>{day}</Text>
-        <Text style={[styles.month, { color: t.textMuted }]}>{month}</Text>
-      </View>
-      <View style={styles.body}>
-        <View style={styles.titleRow}>
-          <AppText variant="label" style={styles.title} numberOfLines={2}>
-            {tournament.title}
-          </AppText>
-          <SpotsBadge tournament={tournament} />
+    <Animated.View entering={appear}>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={[
+          tournament.title,
+          formatDateTime(tournament.starts_at),
+          `${tournament.venue.name}, ${tournament.venue.city}`,
+          price,
+          spots,
+        ]
+          .filter(Boolean)
+          .join(', ')}
+        accessibilityHint="Ouvre la fiche du tournoi"
+        onPress={() =>
+          router.push({ pathname: '/tournois/[slug]', params: { slug: tournament.slug } })
+        }
+        style={({ pressed }) => [
+          styles.card,
+          { backgroundColor: t.surface, borderColor: pressed ? t.accent : t.border },
+        ]}
+      >
+        <View style={[styles.date, { borderColor: t.border }]}>
+          <Text style={[styles.day, { color: t.accent }]}>{day}</Text>
+          <Text style={[styles.month, { color: t.textMuted }]}>{month}</Text>
         </View>
-        <AppText variant="muted">{formatDateTime(tournament.starts_at)}</AppText>
-        <AppText variant="muted">
-          {tournament.venue.name}, {tournament.venue.city}
-        </AppText>
-        <AppText variant="muted">
-          {tournament.time_control} · {plural(tournament.max_players, 'joueur')} ·{' '}
-          <Text style={{ color: t.text, fontFamily: Fonts.bold }}>{price}</Text>
-        </AppText>
-      </View>
-    </Pressable>
+        <View style={styles.body}>
+          <View style={styles.titleRow}>
+            <AppText variant="label" style={styles.title} numberOfLines={2}>
+              {tournament.title}
+            </AppText>
+            <SpotsBadge tournament={tournament} />
+          </View>
+          <AppText variant="muted">{formatDateTime(tournament.starts_at)}</AppText>
+          <AppText variant="muted">
+            {tournament.venue.name}, {tournament.venue.city}
+          </AppText>
+          <AppText variant="muted">
+            {tournament.time_control} · {plural(tournament.max_players, 'joueur')} ·{' '}
+            <Text style={{ color: t.text, fontFamily: Fonts.bold }}>{price}</Text>
+          </AppText>
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 }
 

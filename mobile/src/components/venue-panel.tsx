@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { TournamentCard } from '@/components/tournament-card';
 import { AppText, ErrorState, LoadingState } from '@/components/ui';
@@ -7,6 +8,7 @@ import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/api';
 import { plural } from '@/lib/format';
+import { panelIn, panelOut } from '@/lib/motion';
 import { formatDistance, upcomingTournaments, type Venue } from '@/lib/venues';
 
 /** Fiche d'un bar en panneau bas : adresse et prochains tournois (vers la fiche tournoi). */
@@ -27,7 +29,9 @@ export function VenuePanel({
   const located = venue.latitude !== null && venue.longitude !== null;
 
   return (
-    <View
+    <Animated.View
+      entering={panelIn}
+      exiting={panelOut}
       accessibilityViewIsModal
       style={[styles.panel, { backgroundColor: t.background, borderColor: t.border }]}
     >
@@ -79,7 +83,7 @@ export function VenuePanel({
           </>
         )}
       </ScrollView>
-    </View>
+    </Animated.View>
   );
 }
 

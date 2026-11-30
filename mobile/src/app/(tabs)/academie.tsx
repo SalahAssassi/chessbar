@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { AppText, EmptyState, ErrorState, LoadingState, Screen } from '@/components/ui';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
@@ -9,31 +10,34 @@ import { useTheme } from '@/hooks/use-theme';
 import { type CourseSummary, groupByLevel } from '@/lib/academy';
 import { api, errorMessage, type Paginated } from '@/lib/api';
 import { plural, priceLabel } from '@/lib/format';
+import { appear } from '@/lib/motion';
 
 function CourseRow({ course }: { course: CourseSummary }) {
   const t = useTheme();
   const price = priceLabel(course.price_cents);
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={`${course.title}, ${price}, ${plural(course.lessons_count, 'leçon')}, par ${course.coach_name}`}
-      onPress={() => router.push({ pathname: '/academie/[slug]', params: { slug: course.slug } })}
-      style={({ pressed }) => [
-        styles.card,
-        { backgroundColor: t.surface, borderColor: pressed ? t.accent : t.border },
-      ]}
-    >
-      <View style={styles.titleRow}>
-        <AppText style={styles.title}>{course.title}</AppText>
-        <AppText variant="label" style={{ color: t.accent }}>
-          {price}
+    <Animated.View entering={appear}>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`${course.title}, ${price}, ${plural(course.lessons_count, 'leçon')}, par ${course.coach_name}`}
+        onPress={() => router.push({ pathname: '/academie/[slug]', params: { slug: course.slug } })}
+        style={({ pressed }) => [
+          styles.card,
+          { backgroundColor: t.surface, borderColor: pressed ? t.accent : t.border },
+        ]}
+      >
+        <View style={styles.titleRow}>
+          <AppText style={styles.title}>{course.title}</AppText>
+          <AppText variant="label" style={{ color: t.accent }}>
+            {price}
+          </AppText>
+        </View>
+        {course.summary ? <AppText variant="muted">{course.summary}</AppText> : null}
+        <AppText variant="muted">
+          {plural(course.lessons_count, 'leçon')} · par {course.coach_name}
         </AppText>
-      </View>
-      {course.summary ? <AppText variant="muted">{course.summary}</AppText> : null}
-      <AppText variant="muted">
-        {plural(course.lessons_count, 'leçon')} · par {course.coach_name}
-      </AppText>
-    </Pressable>
+      </Pressable>
+    </Animated.View>
   );
 }
 
