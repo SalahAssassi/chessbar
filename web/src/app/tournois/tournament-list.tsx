@@ -67,7 +67,7 @@ export function TournamentList() {
       <form
         role="search"
         aria-label="Filtrer les tournois"
-        className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_220px]"
+        className="grid gap-3 rounded-xl surface p-4 sm:grid-cols-[1fr_220px]"
         onSubmit={(e) => e.preventDefault()}
       >
         <div className="space-y-1.5">

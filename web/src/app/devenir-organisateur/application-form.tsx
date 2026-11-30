@@ -67,7 +67,7 @@ export function ApplicationForm() {
   const pending = applications.data.find((a) => a.status === "pending");
   if (pending) {
     return (
-      <p className="rounded-xl border bg-card p-4">
+      <p className="rounded-xl surface p-4">
         Ta candidature du {formatDate(pending.created_at)} est {STATUS.pending}.
       </p>
     );

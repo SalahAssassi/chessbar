@@ -70,7 +70,7 @@ export function CourseAccess({ slug }: { slug: string }) {
           Programme
         </h2>
         {c.sections.map((section) => (
-          <div key={section.id} className="rounded-xl border bg-card">
+          <div key={section.id} className="rounded-xl surface">
             <h3 className="border-b px-4 py-2 font-heading text-lg">{section.title}</h3>
             <ul className="divide-y">
               {section.lessons.map((lesson) => {

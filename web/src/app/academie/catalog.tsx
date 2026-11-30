@@ -21,10 +21,12 @@ export function CourseCard({ course }: { course: CourseSummary }) {
   return (
     <Link
       href={`/academie/${course.slug}`}
-      className="group flex h-full flex-col gap-2 rounded-xl border bg-card p-5 transition-colors hover:border-brass"
+      className="group flex h-full surface-interactive flex-col gap-2 rounded-xl p-5"
     >
       <div className="flex items-start justify-between gap-2">
-        <h3 className="font-heading text-xl group-hover:text-brass">{course.title}</h3>
+        <h3 className="font-heading text-xl transition-colors group-hover:text-brass">
+          {course.title}
+        </h3>
         <Badge variant="outline">
           {course.price_cents ? euros(course.price_cents) : "Gratuit"}
         </Badge>

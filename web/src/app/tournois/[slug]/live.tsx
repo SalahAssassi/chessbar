@@ -121,7 +121,7 @@ export function LiveResults({ tournament }: { tournament: Tournament }) {
           <EmptyState title="Aucune ronde pour le moment" />
         ) : (
           [...rounds.data].reverse().map((round) => (
-            <div key={round.number} className="rounded-xl border bg-card">
+            <div key={round.number} className="rounded-xl surface">
               <h3 className="border-b px-4 py-2 font-heading text-lg">
                 Ronde {round.number}
                 {round.is_complete ? "" : " — en cours"}

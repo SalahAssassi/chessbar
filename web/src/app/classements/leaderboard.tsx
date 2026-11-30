@@ -35,7 +35,7 @@ export function Leaderboard() {
       <form
         role="search"
         aria-label="Filtrer le classement"
-        className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2"
+        className="grid gap-3 rounded-xl surface p-4 sm:grid-cols-2"
         onSubmit={(e) => e.preventDefault()}
       >
         <div className="space-y-1.5">
@@ -83,7 +83,7 @@ export function Leaderboard() {
         />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-xl border bg-card">
+          <div className="overflow-x-auto rounded-xl surface">
             <table className="w-full text-sm">
               <caption className="sr-only">Classement Elo</caption>
               <thead className="bg-muted/50 text-left">

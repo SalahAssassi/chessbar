@@ -58,7 +58,7 @@ export default function OrganizerPage() {
             description="Crée ton premier tournoi en quelques clics."
           />
         ) : (
-          <ul className="divide-y rounded-xl border bg-card">
+          <ul className="divide-y rounded-xl surface">
             {tournaments.data.results.map((t) => (
               <li key={t.slug}>
                 <Link

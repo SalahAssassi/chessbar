@@ -29,6 +29,15 @@ export function formatDate(iso: string): string {
   return shortDate.format(new Date(iso));
 }
 
+const dayOfMonth = new Intl.DateTimeFormat("fr-FR", { day: "numeric", timeZone: "Europe/Paris" });
+const monthShort = new Intl.DateTimeFormat("fr-FR", { month: "short", timeZone: "Europe/Paris" });
+
+/** Pastille de calendrier : { day: "7", month: "déc." } (heure de Paris). */
+export function dateParts(iso: string): { day: string; month: string } {
+  const date = new Date(iso);
+  return { day: dayOfMonth.format(date), month: monthShort.format(date) };
+}
+
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${count > 1 ? pluralForm : singular}`;
 }

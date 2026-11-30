@@ -72,6 +72,12 @@
   --ring: #a8861c;
   --chess-square: rgb(107 79 58 / 0.06);
   --chart-line: #9a7a16; /* validé : contraste ≥ 3:1 sur la carte claire */
+  /* Ombres chaudes (noyer) : douces au repos, plus profondes au survol */
+  --shadow-soft: 0 1px 2px rgb(61 44 32 / 0.06), 0 2px 8px -2px rgb(61 44 32 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(61 44 32 / 0.06), 0 14px 32px -12px rgb(61 44 32 / 0.28);
+  --shadow-button: 0 1px 2px rgb(61 44 32 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.3);
+  --shadow-button-hover:
+    0 6px 18px -6px rgb(201 162 39 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.35);
 }
 
 /* Thème sombre : fond encre, surfaces graphite, accent laiton */
@@ -98,6 +104,12 @@
   --ring: #c9a227;
   --chess-square: rgb(244 239 230 / 0.025);
   --chart-line: #c9a227; /* validé : contraste ≥ 3:1 sur la carte sombre */
+  /* Reflet clair sur l'arête haute des surfaces : relief discret sur fond encre */
+  --shadow-soft: inset 0 1px 0 rgb(244 239 230 / 0.04), 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-lift: inset 0 1px 0 rgb(244 239 230 / 0.06), 0 18px 40px -16px rgb(0 0 0 / 0.7);
+  --shadow-button: 0 1px 2px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.25);
+  --shadow-button-hover:
+    0 8px 22px -8px rgb(201 162 39 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.3);
 }
 
 @layer base {
@@ -124,6 +136,45 @@
   /* Motif d'échiquier discret en fond de page */
   background-image: repeating-conic-gradient(var(--chess-square) 0 25%, transparent 0 50%);
   background-size: 56px 56px;
+}
+
+/* Surface (carte, panneau) : fond carte, bordure, ombre douce */
+@utility surface {
+  border-width: 1px;
+  border-color: var(--border);
+  background-color: var(--card);
+  box-shadow: var(--shadow-soft);
+}
+
+/* Surface cliquable : s'élève légèrement et prend un liseré laiton au survol */
+@utility surface-interactive {
+  border-width: 1px;
+  border-color: var(--border);
+  background-color: var(--card);
+  box-shadow: var(--shadow-soft);
+  transition:
+    transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 200ms ease-out,
+    border-color 200ms ease-out;
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-2px);
+      border-color: color-mix(in oklab, var(--color-brass) 65%, var(--border));
+      box-shadow: var(--shadow-lift);
+    }
+  }
+  &:active {
+    transform: translateY(0);
+    box-shadow: var(--shadow-soft);
+  }
+  &:focus-visible {
+    border-color: var(--color-brass);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:hover {
+      transform: none;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

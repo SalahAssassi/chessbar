@@ -107,11 +107,11 @@ export default function CoachSpacePage() {
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border bg-card p-4">
+        <div className="rounded-xl surface p-4">
           <p className="text-sm text-muted-foreground">Ventes</p>
           <p className="font-heading text-3xl tabular-nums">{sales.data?.total_sales ?? "—"}</p>
         </div>
-        <div className="rounded-xl border bg-card p-4">
+        <div className="rounded-xl surface p-4">
           <p className="text-sm text-muted-foreground">Tes revenus (part formateur)</p>
           <p className="font-heading text-3xl tabular-nums">
             {sales.data ? euros(sales.data.total_revenue_cents) : "—"}
@@ -126,7 +126,7 @@ export default function CoachSpacePage() {
       ) : !courses.data.results.length ? (
         <EmptyState title="Aucun cours" description="Crée ton premier cours en un clic." />
       ) : (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="divide-y rounded-xl surface">
           {courses.data.results.map((course) => (
             <li key={course.slug}>
               <Link

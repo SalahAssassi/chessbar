@@ -38,7 +38,7 @@ export function PushToggle() {
   return (
     <section
       aria-labelledby="push-title"
-      className="mb-6 flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+      className="mb-6 flex flex-col gap-3 rounded-xl surface p-4 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="space-y-1">
         <h2 id="push-title" className="text-base font-medium">

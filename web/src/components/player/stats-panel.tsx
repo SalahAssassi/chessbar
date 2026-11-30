@@ -14,7 +14,7 @@ import { EloChart } from "./elo-chart";
 
 function Tile({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="rounded-xl surface p-4">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p className="font-heading text-3xl tabular-nums">{value}</p>
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
@@ -90,14 +90,14 @@ export function StatsPanel({ stats }: { stats: PlayerStats }) {
         <Tile label="Victoires" value={pct(stats.overall.win_rate)} />
         <Tile label="Tournois joués" value={stats.tournaments} />
       </div>
-      <section aria-labelledby="evolution" className="rounded-xl border bg-card p-4">
+      <section aria-labelledby="evolution" className="rounded-xl surface p-4">
         <h3 id="evolution" className="mb-2 text-lg">
           Évolution de l&apos;Elo
         </h3>
         <EloChart history={stats.history} />
       </section>
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="overflow-x-auto rounded-xl border bg-card p-4">
+        <section className="overflow-x-auto rounded-xl surface p-4">
           <h3 className="mb-2 text-lg">Résultats</h3>
           <table className="w-full text-sm">
             <ResultsHeader first="Couleur" />
@@ -108,7 +108,7 @@ export function StatsPanel({ stats }: { stats: PlayerStats }) {
             </tbody>
           </table>
         </section>
-        <section className="space-y-3 rounded-xl border bg-card p-4 text-sm">
+        <section className="space-y-3 rounded-xl surface p-4 text-sm">
           <h3 className="text-lg">Adversaires</h3>
           <p>
             <span className="text-muted-foreground">Plus belle victoire : </span>
@@ -124,7 +124,7 @@ export function StatsPanel({ stats }: { stats: PlayerStats }) {
           </p>
         </section>
       </div>
-      <section aria-labelledby="meteo" className="overflow-x-auto rounded-xl border bg-card p-4">
+      <section aria-labelledby="meteo" className="overflow-x-auto rounded-xl surface p-4">
         <h3 id="meteo" className="mb-1 text-lg">
           Selon la météo
         </h3>

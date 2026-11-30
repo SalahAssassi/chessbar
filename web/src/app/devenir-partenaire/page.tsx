@@ -42,7 +42,7 @@ export default function BecomePartnerPage() {
       />
       <ul className="grid gap-4 sm:grid-cols-2">
         {POINTS.map((p) => (
-          <li key={p.title} className="rounded-xl border bg-card p-5">
+          <li key={p.title} className="rounded-xl surface p-5">
             <p.icon className="mb-2 size-6 text-brass" aria-hidden />
             <h2 className="text-xl">{p.title}</h2>
             <p className="text-muted-foreground">{p.text}</p>

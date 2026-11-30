@@ -233,7 +233,7 @@ export function MapExplorer() {
                         aria-pressed={active}
                         onClick={() => setSelected(venue.slug)}
                         className={cn(
-                          "flex w-full items-start gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:border-brass focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                          "flex w-full surface-interactive items-start gap-3 rounded-lg p-3 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                           active && "border-brass",
                         )}
                       >

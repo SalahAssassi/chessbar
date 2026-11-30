@@ -72,14 +72,14 @@ export function MonthReport({
         <>
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {kpis(report.data).map((kpi) => (
-              <div key={kpi.label} className="rounded-xl border bg-card p-4">
+              <div key={kpi.label} className="rounded-xl surface p-4">
                 <dt className="text-sm text-muted-foreground">{kpi.label}</dt>
                 <dd className="font-heading text-2xl tabular-nums">{kpi.value}</dd>
               </div>
             ))}
           </dl>
           {report.data.tournaments.length ? (
-            <div className="overflow-x-auto rounded-xl border bg-card">
+            <div className="overflow-x-auto rounded-xl surface">
               <table className="w-full text-sm">
                 <caption className="sr-only">Tournois de {report.data.month_label}</caption>
                 <thead className="bg-muted/50 text-left">

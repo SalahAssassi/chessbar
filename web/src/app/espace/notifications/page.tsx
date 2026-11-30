@@ -48,7 +48,7 @@ export default function NotificationsPage() {
       ) : !inbox.data.results.length ? (
         <EmptyState icon="inbox" title="Aucune notification" />
       ) : (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="divide-y rounded-xl surface">
           {inbox.data.results.map((n) => (
             <li key={n.id} className={cn("space-y-1 px-4 py-3", !n.is_read && "bg-brass/5")}>
               <div className="flex items-start justify-between gap-3">

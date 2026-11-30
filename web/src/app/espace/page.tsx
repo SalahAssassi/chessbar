@@ -82,8 +82,8 @@ export default function SpacePage() {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {TILES.filter((t) => !t.roles || t.roles.includes(me.role)).map((tile) => (
               <li key={tile.href}>
-                <Link href={tile.href} className="block h-full rounded-xl">
-                  <Card className="h-full transition-colors hover:border-brass">
+                <Link href={tile.href} className="group block h-full rounded-xl">
+                  <Card className="h-full transition-[transform,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-(--shadow-lift) group-hover:ring-brass/60 motion-reduce:group-hover:translate-y-0">
                     <CardHeader>
                       <tile.icon className="size-6 text-brass" aria-hidden />
                       <CardTitle className="font-heading text-lg">{tile.title}</CardTitle>

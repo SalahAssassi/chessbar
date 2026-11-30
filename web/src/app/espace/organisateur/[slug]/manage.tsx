@@ -61,7 +61,7 @@ function ResultEntry({ tournament }: { tournament: Tournament }) {
   return (
     <div className="space-y-4">
       {rounds.data.map((round) => (
-        <div key={round.number} className="rounded-xl border bg-card">
+        <div key={round.number} className="rounded-xl surface">
           <h3 className="border-b px-4 py-2 font-heading text-lg">
             Ronde {round.number} {round.is_complete ? "✓" : ""}
           </h3>

@@ -79,7 +79,13 @@ export function Pricing() {
           <ul className="grid gap-4 md:grid-cols-2">
             {plans.data.map((plan, i) => (
               <li key={plan.id}>
-                <Card className={i === plans.data.length - 1 ? "border-brass" : undefined}>
+                <Card
+                  className={
+                    i === plans.data.length - 1
+                      ? "shadow-(--shadow-lift) ring-2 ring-brass/70"
+                      : undefined
+                  }
+                >
                   <CardHeader>
                     <CardTitle className="font-heading text-2xl">{plan.name}</CardTitle>
                     <CardDescription>

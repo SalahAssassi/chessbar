@@ -149,7 +149,7 @@ export default function LoyaltyPage() {
             {card.data.badges.map((b) => (
               <li
                 key={`${b.badge.code}-${b.awarded_at}`}
-                className="flex gap-3 rounded-xl border bg-card p-4"
+                className="flex gap-3 rounded-xl surface p-4"
               >
                 <MedalIcon className="size-8 shrink-0 text-brass" aria-hidden />
                 <div>
