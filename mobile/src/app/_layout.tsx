@@ -81,6 +81,10 @@ function Navigation() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="tournois/[slug]"
+          options={{ title: 'Tournoi', headerBackTitle: 'Retour' }}
+        />
         {/* Connexion et inscription : seulement si personne n'est connecté */}
         <Stack.Protected guard={status === 'signedOut'}>
           <Stack.Screen name="connexion" options={{ title: 'Connexion', presentation: 'modal' }} />

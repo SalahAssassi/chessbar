@@ -31,6 +31,12 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "ChessBar utilise ta position pour te montrer les bars partenaires autour de toi."
+        }
+      ],
       "expo-web-browser"
     ],
     "experiments": {
