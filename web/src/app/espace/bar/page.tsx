@@ -19,7 +19,7 @@ import { VenueForm } from "./venue-form";
 
 const STATUS: Record<Venue["status"], { label: string; className: string }> = {
   pending: { label: "En attente de validation", className: "bg-brass text-ink" },
-  active: { label: "Active", className: "bg-emerald text-ivory" },
+  active: { label: "Active", className: "bg-[#24654a] text-ivory" },
   suspended: { label: "Suspendue", className: "bg-ruby text-ivory" },
 };
 

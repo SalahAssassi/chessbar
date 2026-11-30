@@ -80,10 +80,13 @@ export default function VenueMap({
   points,
   selected,
   onSelect,
+  onReady,
 }: {
   points: MapPoint[];
   selected: string | null;
   onSelect: (slug: string) => void;
+  /** Appelé quand le fond de carte est chargé (fin de l'état de chargement). */
+  onReady?: () => void;
 }) {
   const map = useRef<MapRef>(null);
   const { resolvedTheme } = useTheme();
@@ -150,6 +153,7 @@ export default function VenueMap({
       mapStyle={resolvedTheme === "light" ? STYLES.light : STYLES.dark}
       interactiveLayerIds={["clusters", "bars"]}
       onClick={onClick}
+      onLoad={onReady}
       cursor="pointer"
       attributionControl={{ compact: false }}
       style={{ width: "100%", height: "100%" }}

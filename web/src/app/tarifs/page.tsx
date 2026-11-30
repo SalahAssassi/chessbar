@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 
-import { LoadingState, PageHeader } from "@/components/states";
+import { PageHeader } from "@/components/states";
 
 import { Pricing } from "./pricing";
 
@@ -18,9 +17,8 @@ export default function PricingPage() {
         title="Tarifs"
         description="Joue au ticket, en pack ou avec un abonnement : paiement sécurisé par Stripe."
       />
-      <Suspense fallback={<LoadingState rows={4} />}>
-        <Pricing />
-      </Suspense>
+      {/* Prérendu avec les titres et des emplacements à la taille des cartes : pas de saut */}
+      <Pricing />
     </div>
   );
 }

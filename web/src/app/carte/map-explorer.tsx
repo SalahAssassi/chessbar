@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { MapPinIcon, XIcon } from "lucide-react";
+import { LoaderIcon, MapPinIcon, XIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
@@ -104,6 +104,7 @@ export function MapExplorer() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
+  const [mapReady, setMapReady] = useState(false);
   const items = useRef(new Map<string, HTMLButtonElement>());
   const returnFocus = useRef<string | null>(null);
 
@@ -266,9 +267,26 @@ export function MapExplorer() {
       <div
         role="region"
         aria-label="Carte des bars partenaires (la liste propose les mêmes bars)"
-        className="order-1 h-[55dvh] lg:order-2 lg:h-auto"
+        className="relative order-1 h-[55dvh] lg:order-2 lg:h-auto"
       >
-        <VenueMap points={points} selected={selected} onSelect={setSelected} />
+        <VenueMap
+          points={points}
+          selected={selected}
+          onSelect={setSelected}
+          onReady={() => setMapReady(true)}
+        />
+        {/* Le fond de carte peut mettre plusieurs secondes à arriver sur mobile */}
+        {mapReady ? null : (
+          <div
+            role="status"
+            className="pointer-events-none absolute inset-0 grid place-items-center bg-muted/60"
+          >
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <LoaderIcon className="size-4 animate-spin" aria-hidden />
+              Chargement de la carte…
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

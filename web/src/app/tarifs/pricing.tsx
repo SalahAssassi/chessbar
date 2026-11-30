@@ -4,17 +4,29 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckIcon, LoaderIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { toast } from "sonner";
 
-import { ErrorState, LoadingState } from "@/components/states";
+import { ErrorState } from "@/components/states";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/hooks/use-me";
 import { api, ApiError } from "@/lib/api";
 import { euros } from "@/lib/format";
 import { goToStripe } from "@/lib/stripe";
 import type { Plan, TicketPack } from "@/lib/types";
+
+/** Emplacements à la taille des cartes : rien ne saute quand les offres arrivent. */
+function CardsSkeleton({ height, label }: { height: string; label: string }) {
+  return (
+    <div role="status" aria-live="polite" className="grid gap-4 md:grid-cols-2">
+      <span className="sr-only">{label}</span>
+      <Skeleton className={`${height} rounded-xl`} />
+      <Skeleton className={`${height} rounded-xl`} />
+    </div>
+  );
+}
 
 function BuyButton({ path, label, featured }: { path: string; label: string; featured?: boolean }) {
   const { data: me } = useMe();
@@ -56,13 +68,9 @@ function BuyButton({ path, label, featured }: { path: string; label: string; fea
   );
 }
 
-export function Pricing() {
+/** Retour de Stripe (?paiement=ok) : seul ce petit composant lit l'URL, donc attend Suspense. */
+function PaymentNotice() {
   const params = useSearchParams();
-  const packs = useQuery({
-    queryKey: ["packs"],
-    queryFn: () => api<TicketPack[]>("ticketing/packs"),
-  });
-  const plans = useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("ticketing/plans") });
   const announced = useRef(false);
   useEffect(() => {
     if (announced.current) return;
@@ -70,15 +78,27 @@ export function Pricing() {
     if (params.get("paiement") === "ok")
       toast.success("Merci ! Ton achat est en cours de validation.");
   }, [params]);
+  return null;
+}
+
+export function Pricing() {
+  const packs = useQuery({
+    queryKey: ["packs"],
+    queryFn: () => api<TicketPack[]>("ticketing/packs"),
+  });
+  const plans = useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("ticketing/plans") });
 
   return (
     <div className="space-y-12">
+      <Suspense fallback={null}>
+        <PaymentNotice />
+      </Suspense>
       <section aria-labelledby="abonnements" className="space-y-4">
         <h2 id="abonnements" className="text-3xl">
           Abonnements
         </h2>
         {plans.isPending ? (
-          <LoadingState rows={2} />
+          <CardsSkeleton height="h-[281px]" label="Chargement des abonnements" />
         ) : plans.error ? (
           <ErrorState error={plans.error} onRetry={() => plans.refetch()} />
         ) : (
@@ -140,7 +160,7 @@ export function Pricing() {
           achetés.
         </p>
         {packs.isPending ? (
-          <LoadingState rows={2} />
+          <CardsSkeleton height="h-[197px]" label="Chargement des packs" />
         ) : packs.error ? (
           <ErrorState error={packs.error} onRetry={() => packs.refetch()} />
         ) : (

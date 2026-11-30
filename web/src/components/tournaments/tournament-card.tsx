@@ -12,7 +12,8 @@ export function SpotsBadge({ tournament }: { tournament: Tournament }) {
     return <Badge className="bg-ruby text-ivory">Complet</Badge>;
   }
   return (
-    <Badge className="bg-emerald text-ivory">
+    // Émeraude assombrie (#24654A, déjà dans la charte) : contraste 6:1 avec l'ivoire (AA)
+    <Badge className="bg-[#24654a] text-ivory">
       {plural(tournament.spots_left, "place")} {tournament.spots_left > 1 ? "libres" : "libre"}
     </Badge>
   );
@@ -59,34 +60,43 @@ export function TournamentCard({
           </h3>
           <SpotsBadge tournament={tournament} />
         </div>
-        <dl className="mt-2 grid gap-1 text-sm text-muted-foreground">
-          <div className="flex items-center gap-2">
+        {/* Une paire terme / valeur par groupe ; les deux premières lignes prennent toute la largeur */}
+        <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          <div className="basis-full">
             <dt className="sr-only">Date</dt>
-            <CalendarIcon className="size-4" aria-hidden />
-            <dd>{formatDateTime(tournament.starts_at)}</dd>
+            <dd className="flex items-center gap-2">
+              <CalendarIcon className="size-4" aria-hidden />
+              {formatDateTime(tournament.starts_at)}
+            </dd>
           </div>
           {!compact ? (
-            <div className="flex items-center gap-2">
+            <div className="basis-full">
               <dt className="sr-only">Lieu</dt>
-              <MapPinIcon className="size-4" aria-hidden />
-              <dd>
+              <dd className="flex items-center gap-2">
+                <MapPinIcon className="size-4" aria-hidden />
                 {tournament.venue.name}, {tournament.venue.city}
               </dd>
             </div>
           ) : null}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="flex items-center gap-2">
+          <div>
+            <dt className="sr-only">Cadence</dt>
+            <dd className="flex items-center gap-2">
               <ClockIcon className="size-4" aria-hidden />
-              <span className="sr-only">Cadence </span>
               {tournament.time_control}
-            </span>
-            <span className="flex items-center gap-2">
+            </dd>
+          </div>
+          <div>
+            <dt className="sr-only">Joueurs</dt>
+            <dd className="flex items-center gap-2">
               <UsersIcon className="size-4" aria-hidden />
               {plural(tournament.max_players, "joueur")}
-            </span>
-            <span className="font-medium text-foreground">
+            </dd>
+          </div>
+          <div>
+            <dt className="sr-only">Prix</dt>
+            <dd className="font-medium text-foreground">
               {priceLabel(tournament.ticket_price_cents)}
-            </span>
+            </dd>
           </div>
         </dl>
       </div>
