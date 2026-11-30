@@ -5,7 +5,16 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
-import { initialPieces, type Piece, type PieceKind, placementsAt } from "./opening";
+import {
+  createGame,
+  frenchMove,
+  GAME_TITLE,
+  initialPieces,
+  type Piece,
+  type PieceKind,
+  squareToXZ,
+  stateAt,
+} from "./opening";
 
 /** Profils (rayon, hauteur) des pièces, tournés autour de l'axe vertical. */
 const BASE: [number, number][] = [
@@ -81,7 +90,11 @@ const COLORS = {
   dark: "#6b4f3a",
   frame: "#3d2c20",
   brass: "#c9a227",
+  ruby: "#b3261e",
 };
+
+/** Coup affiché sous l'échiquier : index du demi-coup, ou null (début, remise en place). */
+type MoveLabel = { index: number; mate: boolean } | null;
 
 function useGeometries() {
   return useMemo(() => {
@@ -117,7 +130,9 @@ function useGeometries() {
     const square = new THREE.BoxGeometry(1, 0.12, 1);
     const crossV = new THREE.BoxGeometry(0.05, 0.2, 0.05);
     const crossH = new THREE.BoxGeometry(0.16, 0.05, 0.05);
-    return { lathes, knightHead, square, crossV, crossH };
+    const highlight = new THREE.PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2);
+    const ring = new THREE.RingGeometry(0.34, 0.47, 40).rotateX(-Math.PI / 2);
+    return { lathes, knightHead, square, crossV, crossH, highlight, ring };
   }, []);
 }
 
@@ -141,6 +156,21 @@ function useMaterials() {
         color: COLORS.brass,
         roughness: 0.3,
         metalness: 0.8,
+      }),
+      // Surbrillance des cases du dernier coup et de l'échec : sans éclairage, translucides
+      lastMove: new THREE.MeshBasicMaterial({
+        color: COLORS.brass,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+      check: new THREE.MeshBasicMaterial({
+        color: COLORS.ruby,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        toneMapped: false,
       }),
     }),
     [],
@@ -218,18 +248,58 @@ function PieceMesh({
   );
 }
 
-function Pieces() {
+function setOpacity(mesh: THREE.Mesh | null, opacity: number) {
+  if (mesh) (mesh.material as THREE.MeshBasicMaterial).opacity = opacity;
+}
+
+function Pieces({ onMove }: { onMove: (label: MoveLabel) => void }) {
   const geometries = useGeometries();
   const materials = useMaterials();
   const pieces = useMemo(() => initialPieces(), []);
+  const game = useMemo(() => createGame(pieces), [pieces]);
   const groups = useRef(new Map<string, THREE.Group>());
   const turntable = useRef<THREE.Group>(null);
+  const fromSquare = useRef<THREE.Mesh>(null);
+  const toSquare = useRef<THREE.Mesh>(null);
+  const checkRing = useRef<THREE.Mesh>(null);
+  const shown = useRef<string>("");
 
   useFrame(({ clock }) => {
     const seconds = clock.getElapsedTime();
-    for (const [id, place] of placementsAt(pieces, seconds)) {
-      groups.current.get(id)?.position.set(place.x, place.lift, place.z);
+    for (const [id, place] of game.placementsAt(seconds)) {
+      const group = groups.current.get(id);
+      group?.position.set(place.x, place.lift, place.z);
+      group?.scale.setScalar(place.scale);
     }
+
+    // Cases de départ et d'arrivée du dernier coup, qui s'allument en douceur
+    const state = stateAt(seconds);
+    const last = state.last;
+    if (last && fromSquare.current && toSquare.current) {
+      const a = squareToXZ(last.from);
+      const b = squareToXZ(last.to);
+      fromSquare.current.position.set(a.x, 0.004, a.z);
+      toSquare.current.position.set(b.x, 0.004, b.z);
+    }
+    // Matériau partagé par les deux cases : modifié via la ref (objet three.js, hors React)
+    setOpacity(fromSquare.current, last ? 0.18 + 0.2 * Math.min(state.progress * 1.5, 1) : 0);
+
+    // Roi en échec : anneau rubis qui pulse doucement
+    const king = game.checkedKing(state);
+    if (king && checkRing.current) {
+      const { x, z } = squareToXZ(king);
+      checkRing.current.position.set(x, 0.008, z);
+    }
+    setOpacity(checkRing.current, king ? 0.55 + 0.25 * Math.sin(seconds * 4) : 0);
+
+    // Notation : mise à jour seulement quand le coup change (pas à chaque image)
+    const label: MoveLabel = last ? { index: state.played - 1, mate: state.phase === "end" } : null;
+    const key = label ? `${label.index}-${label.mate}` : "";
+    if (key !== shown.current) {
+      shown.current = key;
+      onMove(label);
+    }
+
     // Caméra qui tourne lentement : on fait pivoter le plateau
     if (turntable.current) turntable.current.rotation.y = Math.sin(seconds * 0.12) * 0.35;
   });
@@ -242,6 +312,9 @@ function Pieces() {
   return (
     <group ref={turntable}>
       <Board geometries={geometries} materials={materials} />
+      <mesh ref={fromSquare} geometry={geometries.highlight} material={materials.lastMove} />
+      <mesh ref={toSquare} geometry={geometries.highlight} material={materials.lastMove} />
+      <mesh ref={checkRing} geometry={geometries.ring} material={materials.check} />
       {pieces.map((piece) => (
         <PieceMesh
           key={piece.id}
@@ -260,6 +333,7 @@ function Pieces() {
 export default function ChessScene({ onReady }: { onReady?: () => void }) {
   const wrapper = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
+  const [move, setMove] = useState<MoveLabel>(null);
 
   useEffect(() => {
     const node = wrapper.current;
@@ -270,7 +344,7 @@ export default function ChessScene({ onReady }: { onReady?: () => void }) {
   }, []);
 
   return (
-    <div ref={wrapper} className="size-full">
+    <div ref={wrapper} className="relative size-full">
       <Canvas
         dpr={[1, 1.75]}
         frameloop={visible ? "always" : "never"}
@@ -282,7 +356,7 @@ export default function ChessScene({ onReady }: { onReady?: () => void }) {
         <hemisphereLight args={["#f4efe6", "#0f1115", 0.9]} />
         <directionalLight position={[5, 9, 4]} intensity={1.6} />
         <directionalLight position={[-6, 4, -3]} intensity={0.35} color="#c9a227" />
-        <Pieces />
+        <Pieces onMove={setMove} />
         <ContactShadows
           position={[0, -0.19, 0]}
           opacity={0.55}
@@ -292,6 +366,23 @@ export default function ChessScene({ onReady }: { onReady?: () => void }) {
           resolution={512}
         />
       </Canvas>
+      {/* Légende décorative : la partie est décrite à côté pour les lecteurs d'écran */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between gap-2 text-xs"
+      >
+        <span className="rounded-full border border-brass/30 bg-background/70 px-3 py-1 text-muted-foreground backdrop-blur-sm">
+          {GAME_TITLE}
+        </span>
+        {move ? (
+          <span
+            key={move.index}
+            className="animate-in rounded-full border border-brass/50 bg-background/80 px-3 py-1 font-medium text-foreground tabular-nums backdrop-blur-sm duration-300 fade-in slide-in-from-bottom-1"
+          >
+            {move.mate ? `${frenchMove(move.index)} · mat` : frenchMove(move.index)}
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }

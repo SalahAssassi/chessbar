@@ -1,25 +1,19 @@
 import { PIECES } from "@/components/chess/pieces";
 
-import { initialPieces, MOVES } from "./opening";
+import { cn } from "@/lib/utils";
+
+import { createGame, GAME_TITLE, PLIES } from "./opening";
 
 /**
- * Image de secours (et premier affichage) du héro : l'échiquier après l'ouverture jouée.
+ * Image de secours (et premier affichage) du héro : la position de mat de la partie jouée,
+ * avec le dernier coup en laiton et le roi mat cerclé de rubis.
  * Rendue côté serveur, sans JavaScript : bonne pour le temps d'affichage et l'accessibilité.
  */
-function finalPosition() {
-  const bySquare = new Map(initialPieces().map((p) => [p.square, p]));
-  for (const [from, to] of MOVES) {
-    const piece = bySquare.get(from);
-    if (piece) {
-      bySquare.delete(from);
-      bySquare.set(to, piece);
-    }
-  }
-  return bySquare;
-}
+const LAST = PLIES.at(-1)!;
+const MATED_KING = "e8";
 
 export function StaticBoard() {
-  const position = finalPosition();
+  const position = createGame().squaresAt();
   const squares = [];
   for (let rank = 8; rank >= 1; rank--) {
     for (let file = 0; file < 8; file++) {
@@ -29,11 +23,23 @@ export function StaticBoard() {
       squares.push(
         <div
           key={square}
-          className={`grid place-items-center ${(file + rank) % 2 === 1 ? "bg-walnut" : "bg-[#e8dcc4]"}`}
+          className={cn(
+            "relative grid place-items-center",
+            (file + rank) % 2 === 1 ? "bg-walnut" : "bg-[#e8dcc4]",
+          )}
         >
+          {square === LAST.from || square === LAST.to ? (
+            <span aria-hidden className="absolute inset-0 bg-brass/35" />
+          ) : null}
+          {square === MATED_KING ? (
+            <span
+              aria-hidden
+              className="absolute inset-[8%] rounded-full ring-4 ring-ruby/70 ring-inset"
+            />
+          ) : null}
           {Icon ? (
             <Icon
-              className={`size-[78%] ${
+              className={`relative size-[78%] ${
                 piece!.color === "white"
                   ? "text-ivory drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]"
                   : "text-ink drop-shadow-[0_1px_0_rgba(244,239,230,0.35)]"
@@ -47,8 +53,8 @@ export function StaticBoard() {
   return (
     <div
       role="img"
-      aria-label="Échiquier après une partie italienne : 1.e4 e5 2.Cf3 Cc6 3.Fc4 Fc5 4.c3 Cf6"
-      className="grid size-full grid-cols-8 overflow-hidden rounded-2xl border-4 border-[#3d2c20] shadow-2xl"
+      aria-label={`${GAME_TITLE} : position finale après 17. Td8, échec et mat`}
+      className="grid size-full grid-cols-8 grid-rows-8 overflow-hidden rounded-2xl border-4 border-[#3d2c20] shadow-2xl"
     >
       {squares}
     </div>
