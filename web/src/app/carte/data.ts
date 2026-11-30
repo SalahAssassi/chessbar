@@ -19,12 +19,42 @@ export const EUROPE_BOUNDS: [number, number, number, number] = [-25, 34, 45, 72]
 
 const mercatorY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
 
+export type Bounds = [west: number, south: number, east: number, north: number];
+
+/**
+ * Cadre de l'aperçu : l'étendue des bars avec une marge (au moins 8° × 5°), dans l'Europe ;
+ * toute l'Europe s'il n'y a aucun bar géolocalisé.
+ */
+export function previewBounds(points: { latitude: number; longitude: number }[]): Bounds {
+  if (!points.length) return EUROPE_BOUNDS;
+  const grow = (values: number[], minSpan: number): [number, number] => {
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const span = Math.max(max - min, minSpan) * 1.3;
+    const middle = (min + max) / 2;
+    return [middle - span / 2, middle + span / 2];
+  };
+  const [west, east] = grow(
+    points.map((p) => p.longitude),
+    8,
+  );
+  const [south, north] = grow(
+    points.map((p) => p.latitude),
+    5,
+  );
+  const [w, s, e, n] = EUROPE_BOUNDS;
+  return [Math.max(w, west), Math.max(s, south), Math.min(e, east), Math.min(n, north)];
+}
+
 /**
  * Position d'un bar dans l'aperçu de la carte, en % de la largeur et de la hauteur
  * (même projection que la vraie carte, sans aucun téléchargement).
  */
-export function previewPosition(latitude: number, longitude: number): { x: number; y: number } {
-  const [west, south, east, north] = EUROPE_BOUNDS;
+export function previewPosition(
+  latitude: number,
+  longitude: number,
+  [west, south, east, north]: Bounds = EUROPE_BOUNDS,
+): { x: number; y: number } {
   const clamp = (v: number) => Math.min(100, Math.max(0, v));
   const x = ((longitude - west) / (east - west)) * 100;
   const y =

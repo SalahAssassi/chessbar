@@ -20,6 +20,7 @@ import {
   filtersError,
   type MapFilters,
   type MapPoint,
+  previewBounds,
   previewPosition,
   toPoints,
   upcomingTournaments,
@@ -40,11 +41,13 @@ const preloadMap = () => void import("./venue-map");
  * (MapLibre, lourde sur mobile) ne se charge que si l'on touche « Afficher la carte ».
  */
 function MapPreview({ points, onShow }: { points: MapPoint[]; onShow: () => void }) {
+  const bounds = previewBounds(points);
   return (
     <div className="relative size-full overflow-hidden bg-muted/40 bg-chess">
-      <div aria-hidden className="absolute inset-4">
+      {/* Le bas est réservé au bouton : les points restent visibles au-dessus */}
+      <div aria-hidden className="absolute inset-x-6 top-6 bottom-24">
         {points.map((p) => {
-          const { x, y } = previewPosition(p.latitude, p.longitude);
+          const { x, y } = previewPosition(p.latitude, p.longitude, bounds);
           return (
             <span
               key={p.slug}
@@ -57,8 +60,8 @@ function MapPreview({ points, onShow }: { points: MapPoint[]; onShow: () => void
           );
         })}
       </div>
-      <div className="absolute inset-0 grid place-items-center p-4">
-        <div className="flex flex-col items-center gap-2 rounded-xl surface px-5 py-4 text-center">
+      <div className="absolute inset-x-0 bottom-0 flex justify-center p-3">
+        <div className="flex flex-col items-center gap-1.5 rounded-xl surface px-4 py-3 text-center">
           <Button size="lg" onClick={onShow} onPointerEnter={preloadMap} onFocus={preloadMap}>
             <MapIcon aria-hidden /> Afficher la carte
           </Button>
@@ -312,8 +315,8 @@ export function MapExplorer() {
         aria-label="Carte des bars partenaires (la liste propose les mêmes bars)"
         className={cn(
           "relative order-1 lg:order-2 lg:h-auto",
-          // Aperçu plus bas sur mobile : la liste des bars est visible tout de suite
-          showMap ? "h-[55dvh]" : "h-56",
+          // Aperçu moins haut sur mobile : la liste des bars est visible tout de suite
+          showMap ? "h-[55dvh]" : "h-64",
         )}
       >
         {showMap ? (
