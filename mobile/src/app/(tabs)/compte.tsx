@@ -1,20 +1,42 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import { useState } from 'react';
 
+import {
+  MyPlayerCard,
+  MyStats,
+  MyTournaments,
+  PLAYER_QUERIES,
+  Section,
+  SubscriptionCard,
+  TicketsCard,
+} from '@/components/player-space';
 import { AppText, Button, Card, ErrorState, LoadingState, Screen } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
-import { useAuth, useMe } from '@/lib/auth';
+import { ME_KEY, useAuth, useMe } from '@/lib/auth';
 import { SITE_URL } from '@/lib/config';
 import { ROLE_LABELS } from '@/lib/types';
 
-export default function AccountScreen() {
+/** Espace joueur : carte joueur, tickets, abonnement, tournois, Elo et statistiques. */
+export default function PlayerSpaceScreen() {
+  const client = useQueryClient();
   const { status, sessionExpired, logout } = useAuth();
   const me = useMe();
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function refresh() {
+    setRefreshing(true);
+    await Promise.all(
+      [ME_KEY, ...PLAYER_QUERIES].map((queryKey) => client.invalidateQueries({ queryKey })),
+    );
+    setRefreshing(false);
+  }
 
   if (status === 'signedOut') {
     return (
       <Screen>
-        <AppText variant="title">Mon compte</AppText>
+        <AppText variant="title">Mon espace</AppText>
         <Card>
           {sessionExpired ? (
             <AppText variant="error" accessibilityRole="alert">
@@ -36,8 +58,8 @@ export default function AccountScreen() {
   }
 
   return (
-    <Screen>
-      <AppText variant="title">Mon compte</AppText>
+    <Screen onRefresh={refresh} refreshing={refreshing}>
+      <AppText variant="title">Mon espace</AppText>
       {me.isPending ? (
         <LoadingState label="Chargement du profil" />
       ) : me.error ? (
@@ -47,23 +69,31 @@ export default function AccountScreen() {
           onRetry={() => me.refetch()}
         />
       ) : (
-        <Card>
-          <AppText variant="heading">
-            {me.data.first_name} {me.data.last_name}
-          </AppText>
-          <AppText variant="muted">{me.data.email}</AppText>
+        <>
           <AppText variant="muted">
-            {ROLE_LABELS[me.data.role]}
+            {me.data.first_name} {me.data.last_name} · {ROLE_LABELS[me.data.role]}
             {me.data.city ? ` · ${me.data.city}` : ''}
           </AppText>
-        </Card>
+          <MyPlayerCard />
+          <TicketsCard />
+          <SubscriptionCard />
+          <Section title="Mes tournois">
+            <MyTournaments />
+          </Section>
+          <Section title="Mon classement">
+            <MyStats publicId={me.data.public_id} />
+          </Section>
+          <Section title="Mon compte">
+            <AppText variant="muted">{me.data.email}</AppText>
+            <Button
+              label="Gérer mon compte sur le site"
+              variant="outline"
+              onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/espace/profil`)}
+            />
+            <Button label="Me déconnecter" variant="outline" onPress={() => logout()} />
+          </Section>
+        </>
       )}
-      <Button
-        label="Gérer mon compte sur le site"
-        variant="outline"
-        onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/espace/profil`)}
-      />
-      <Button label="Me déconnecter" variant="outline" onPress={() => logout()} />
     </Screen>
   );
 }

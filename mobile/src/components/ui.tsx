@@ -3,6 +3,7 @@
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -151,16 +152,29 @@ export function PasswordField({
 export function Screen({
   children,
   scroll = true,
+  onRefresh,
+  refreshing = false,
 }: {
   children: React.ReactNode;
   scroll?: boolean;
+  /** Tirer pour rafraîchir (écrans qui défilent). */
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }) {
   const t = useTheme();
   const content = <View style={styles.content}>{children}</View>;
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.background }}>
       {scroll ? (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scroll}
+          refreshControl={
+            onRefresh ? (
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.accent} />
+            ) : undefined
+          }
+        >
           {content}
         </ScrollView>
       ) : (

@@ -101,10 +101,84 @@ export type MyRegistration = {
   created_at: string;
 };
 
-export type Wallet = { balance: number };
+export type Wallet = {
+  balance: number;
+  purchased_total: number;
+  /** Tickets à acheter avant le prochain ticket offert (un offert tous les 10). */
+  tickets_until_free: number;
+};
+
+export type Plan = {
+  id: number;
+  name: string;
+  months: number;
+  price_cents: number;
+  monthly_price_cents: number;
+  tournaments_per_month: number;
+};
+
+export type TicketPack = {
+  id: number;
+  name: string;
+  tickets: number;
+  price_cents: number;
+  unit_price_cents: number;
+};
 
 export type SubscriptionStatus = {
-  subscription: { id: number; status: string } | null;
+  subscription: {
+    id: number;
+    plan: Plan;
+    status: string;
+    current_period_start: string | null;
+    current_period_end: string | null;
+    cancel_at_period_end: boolean;
+    renews: boolean;
+    is_gift: boolean;
+  } | null;
   used_this_month: number;
   remaining_this_month: number;
+};
+
+export type RegistrationWithTournament = MyRegistration & { tournament: Tournament };
+
+// --- Espace joueur (M4) ---------------------------------------------------------------------
+
+export type Summary = {
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  win_rate: number;
+};
+
+export type PlayerStats = {
+  name: string;
+  public_id: string;
+  rating: number;
+  peak_rating: number;
+  overall: Summary;
+  as_white: Summary;
+  as_black: Summary;
+  tournaments: number;
+  strongest_win: { name: string; rating: number } | null;
+  most_frequent_opponent: { name: string; games: number } | null;
+  history: { played_at: string; rating: number }[];
+};
+
+export type Badge = { code: string; name: string; description: string; icon: string };
+
+export type UserBadge = {
+  badge: Badge;
+  venue: string | null;
+  season: string | null;
+  awarded_at: string;
+};
+
+export type PlayerCard = {
+  public_id: string;
+  name: string;
+  rating: number;
+  profile_url: string;
+  badges: UserBadge[];
 };

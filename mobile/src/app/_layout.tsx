@@ -85,6 +85,10 @@ function Navigation() {
           name="tournois/[slug]"
           options={{ title: 'Tournoi', headerBackTitle: 'Retour' }}
         />
+        <Stack.Screen
+          name="offres"
+          options={{ title: 'Packs et abonnements', headerBackTitle: 'Retour' }}
+        />
         {/* Connexion et inscription : seulement si personne n'est connecté */}
         <Stack.Protected guard={status === 'signedOut'}>
           <Stack.Screen name="connexion" options={{ title: 'Connexion', presentation: 'modal' }} />

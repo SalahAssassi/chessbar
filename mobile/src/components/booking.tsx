@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
@@ -9,8 +8,8 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { api, ApiError, errorMessage, type Paginated } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { openCheckout } from '@/lib/checkout';
 import { plural, priceLabel } from '@/lib/format';
-import { isStripeUrl } from '@/lib/stripe';
 import { bookingView, METHOD_LABELS } from '@/lib/tournaments';
 import type {
   MyQualification,
@@ -103,10 +102,8 @@ export function Booking({ tournament }: { tournament: Tournament }) {
   const action = useMutation({
     mutationFn: async (kind: Action) => {
       if (kind === 'card') {
-        const res = await api<{ checkout_url: string }>(`${base}/checkout`, { method: 'POST' });
-        if (!isStripeUrl(res.checkout_url)) throw new ApiError(0, 'Lien de paiement invalide.');
         // Paiement dans le navigateur (Stripe Checkout) ; au retour, on attend la confirmation
-        await WebBrowser.openBrowserAsync(res.checkout_url);
+        await openCheckout(`${base}/checkout`);
         return kind;
       }
       const path = {

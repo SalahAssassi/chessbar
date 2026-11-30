@@ -37,6 +37,18 @@ export function formatDateTime(iso: string): string {
   return dateTime.format(new Date(iso));
 }
 
+const shortDate = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: TZ,
+});
+
+/** « 30 nov. 2026 » (heure de Paris). */
+export function formatDate(iso: string): string {
+  return shortDate.format(new Date(iso));
+}
+
 /** « lundi 30 novembre » (heure de Paris). */
 export function formatDay(iso: string): string {
   return dayFormat.format(new Date(iso));

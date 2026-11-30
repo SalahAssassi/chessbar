@@ -24,7 +24,7 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf="map.fill" md="map" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="compte">
-        <NativeTabs.Trigger.Label>Compte</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Mon espace</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="person.crop.circle" md="account_circle" />
       </NativeTabs.Trigger>
     </NativeTabs>
