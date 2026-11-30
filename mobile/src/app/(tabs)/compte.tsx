@@ -75,6 +75,11 @@ export default function PlayerSpaceScreen() {
             {me.data.city ? ` · ${me.data.city}` : ''}
           </AppText>
           <MyPlayerCard />
+          <Button
+            label="Parrainage et badges"
+            variant="outline"
+            onPress={() => router.push('/fidelite')}
+          />
           <TicketsCard />
           <SubscriptionCard />
           <Section title="Mes tournois">

@@ -182,3 +182,13 @@ export type PlayerCard = {
   profile_url: string;
   badges: UserBadge[];
 };
+
+export type ReferralSummary = {
+  code: string;
+  link: string;
+  referrals: number;
+  rewarded: number;
+  total_reward_cents: number;
+  /** Réduction accordée au parrain au premier abonnement d'un filleul. */
+  reward_cents: number;
+};

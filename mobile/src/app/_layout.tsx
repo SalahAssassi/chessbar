@@ -94,6 +94,10 @@ function Navigation() {
           options={{ title: 'Leçon', headerBackTitle: 'Retour' }}
         />
         <Stack.Screen
+          name="fidelite"
+          options={{ title: 'Parrainage et badges', headerBackTitle: 'Retour' }}
+        />
+        <Stack.Screen
           name="offres"
           options={{ title: 'Packs et abonnements', headerBackTitle: 'Retour' }}
         />
