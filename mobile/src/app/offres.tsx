@@ -84,7 +84,7 @@ export default function OffersScreen() {
   });
 
   const buy = useMutation({
-    mutationFn: openCheckout,
+    mutationFn: (path: string) => openCheckout(path),
     onSuccess: () => {
       setPaidAt(Date.now());
       client.invalidateQueries({ queryKey: ['wallet'] });

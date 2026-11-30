@@ -86,6 +86,14 @@ function Navigation() {
           options={{ title: 'Tournoi', headerBackTitle: 'Retour' }}
         />
         <Stack.Screen
+          name="academie/[slug]"
+          options={{ title: 'Cours', headerBackTitle: 'Retour' }}
+        />
+        <Stack.Screen
+          name="academie/lecon/[id]"
+          options={{ title: 'Leçon', headerBackTitle: 'Retour' }}
+        />
+        <Stack.Screen
           name="offres"
           options={{ title: 'Packs et abonnements', headerBackTitle: 'Retour' }}
         />
