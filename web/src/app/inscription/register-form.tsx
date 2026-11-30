@@ -12,11 +12,12 @@ import { Field, FormError } from "@/components/forms/field";
 import { Button } from "@/components/ui/button";
 import { ME_KEY } from "@/hooks/use-me";
 import { ApiError, auth } from "@/lib/api";
+import { EMAIL_INPUT, emailSchema, passwordInput } from "@/lib/email";
 
 const schema = z.object({
   first_name: z.string().trim().min(1, "Indique ton prénom.").max(150),
   last_name: z.string().trim().min(1, "Indique ton nom.").max(150),
-  email: z.email("Adresse email invalide."),
+  email: emailSchema,
   password: z.string().min(8, "8 caractères minimum."),
   city: z.string().trim().max(100).optional(),
   role: z.enum(["player", "venue_owner"]),
@@ -108,15 +109,13 @@ export function RegisterForm() {
       </div>
       <Field
         label="Email"
-        type="email"
-        autoComplete="email"
+        {...EMAIL_INPUT}
         error={errors.email?.message}
         {...form.register("email")}
       />
       <Field
         label="Mot de passe"
-        type="password"
-        autoComplete="new-password"
+        {...passwordInput(true)}
         hint="8 caractères minimum, évite les mots de passe trop courants."
         error={errors.password?.message}
         {...form.register("password")}

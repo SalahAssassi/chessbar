@@ -2,10 +2,28 @@ import uuid
 
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
+from django.db.models.functions import Lower
+
+
+def normalize_email_address(email: str | None) -> str:
+    """Email stocké et comparé sans espaces et en minuscules (« Simo@Test.MA  » → « simo@test.ma »).
+
+    Le clavier des téléphones met souvent une majuscule automatique : sans cela, un compte créé
+    sur mobile ne pouvait plus se connecter sur le site.
+    """
+    return (email or "").strip().lower()
 
 
 class CustomUserManager(UserManager):
-    """Connexion par email plutôt que par nom d'utilisateur."""
+    """Connexion par email (insensible à la casse) plutôt que par nom d'utilisateur."""
+
+    @classmethod
+    def normalize_email(cls, email):
+        return normalize_email_address(email)
+
+    def get_by_natural_key(self, username):
+        # Utilisé par l'authentification (JWT, admin) : la casse saisie n'a pas d'importance
+        return self.get(email__iexact=normalize_email_address(username))
 
     def create_user(self, email, password=None, **extra):
         if not email:
@@ -58,9 +76,26 @@ class User(AbstractUser):
 
     class Meta:
         verbose_name = "utilisateur"
+        constraints = [
+            # Filet de sécurité en base : « Simo@test.ma » et « simo@test.ma » sont le même compte
+            models.UniqueConstraint(
+                Lower("email"),
+                name="accounts_user_email_ci_unique",
+                violation_error_message="Un compte existe déjà avec cet email.",
+            )
+        ]
 
     def __str__(self):
         return f"{self.get_full_name() or self.email} ({self.get_role_display()})"
+
+    def save(self, *args, **kwargs):
+        # Toutes les écritures (inscription, profil, admin) passent par ici
+        if self.email:
+            normalized = normalize_email_address(self.email)
+            if self.username and self.username.strip().lower() == normalized:
+                self.username = normalized  # le nom d'utilisateur technique suit l'email
+            self.email = normalized
+        super().save(*args, **kwargs)
 
     @property
     def public_name(self) -> str:

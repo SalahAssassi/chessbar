@@ -1,5 +1,7 @@
 import "server-only";
 
+import { normalizeEmail } from "@/lib/email";
+
 import { clientHeaders, jsonError, UNAVAILABLE } from "./forward";
 import { API_URL, isSameOrigin, saveTokens, type Tokens } from "./session";
 
@@ -10,7 +12,7 @@ export async function login(request: Request, email: string, password: string) {
     res = await fetch(`${API_URL}/auth/token/`, {
       method: "POST",
       headers: { ...clientHeaders(request), "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email: normalizeEmail(email), password }),
       cache: "no-store",
     });
   } catch {

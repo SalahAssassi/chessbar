@@ -110,6 +110,43 @@ export function Field({
   );
 }
 
+/**
+ * Champ email : jamais de majuscule automatique ni de correction (le clavier iPhone mettait
+ * « Simo@… » à l'inscription, et le compte devenait introuvable sur le site).
+ */
+export function EmailField(props: TextInputProps & { label?: string; error?: string }) {
+  return (
+    <Field
+      label="Email"
+      {...props}
+      autoCapitalize="none"
+      autoCorrect={false}
+      keyboardType="email-address"
+      autoComplete="email"
+      textContentType="emailAddress"
+      inputMode="email"
+    />
+  );
+}
+
+/** Champ mot de passe : masqué, sans majuscule ni correction automatiques. */
+export function PasswordField({
+  isNew = false,
+  ...props
+}: TextInputProps & { label?: string; error?: string; isNew?: boolean }) {
+  return (
+    <Field
+      label="Mot de passe"
+      {...props}
+      autoCapitalize="none"
+      autoCorrect={false}
+      secureTextEntry
+      autoComplete={isNew ? 'new-password' : 'current-password'}
+      textContentType={isNew ? 'newPassword' : 'password'}
+    />
+  );
+}
+
 // --- Mise en page -----------------------------------------------------------------------------
 export function Screen({
   children,

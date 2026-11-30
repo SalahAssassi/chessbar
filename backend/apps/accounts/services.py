@@ -5,7 +5,7 @@ import uuid
 from django.db import transaction
 from django.utils import timezone
 
-from .models import AdminOTPDevice, User
+from .models import AdminOTPDevice, User, normalize_email_address
 
 # Rôles qu'un visiteur peut choisir lui-même à l'inscription.
 # Organisateur et formateur sont attribués par l'admin (voir docs/decisions.md).
@@ -17,7 +17,7 @@ class AccountError(Exception):
 
 
 def email_taken(email: str) -> bool:
-    return User.objects.filter(email__iexact=email.strip()).exists()
+    return User.objects.filter(email__iexact=normalize_email_address(email)).exists()
 
 
 @transaction.atomic
@@ -34,7 +34,7 @@ def register_user(
     if email_taken(email):
         raise AccountError("Un compte existe déjà avec cet email.")
     user = User.objects.create_user(
-        email=email.strip().lower(),
+        email=normalize_email_address(email),
         password=password,
         role=role,
         accepted_terms_at=timezone.now(),
