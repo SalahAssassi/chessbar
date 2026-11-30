@@ -2,7 +2,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 
 import { useTheme } from '@/hooks/use-theme';
 
-/** Barre d'onglets native. Les onglets Tournois, Carte et Académie arrivent avec M2, M3, M6. */
+/** Barre d'onglets native. Les onglets Carte et Académie arrivent avec M3 et M5. */
 export default function TabsLayout() {
   const t = useTheme();
   return (
@@ -14,6 +14,10 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Accueil</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="tournois">
+        <NativeTabs.Trigger.Label>Tournois</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="trophy.fill" md="emoji_events" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="compte">
         <NativeTabs.Trigger.Label>Compte</NativeTabs.Trigger.Label>

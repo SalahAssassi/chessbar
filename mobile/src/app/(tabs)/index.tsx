@@ -30,9 +30,10 @@ export default function HomeScreen() {
             </>
           ) : null}
           <AppText variant="muted">
-            Les tournois, la carte des bars et ton espace joueur arrivent dans les prochaines
-            versions de l&apos;application.
+            Réserve ta place dans un bar près de chez toi. La carte des bars et ton espace joueur
+            arrivent dans les prochaines versions de l&apos;application.
           </AppText>
+          <Button label="Voir les prochains tournois" onPress={() => router.push('/tournois')} />
         </Card>
       ) : (
         <Card>
@@ -48,6 +49,11 @@ export default function HomeScreen() {
             label="J'ai déjà un compte"
             variant="outline"
             onPress={() => router.push('/connexion')}
+          />
+          <Button
+            label="Voir les prochains tournois"
+            variant="outline"
+            onPress={() => router.push('/tournois')}
           />
         </Card>
       )}
