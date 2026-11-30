@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function ChampionshipsPage() {
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10">
+    <div className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
       <PageHeader
         title="Phases finales"
         description="À la fin de chaque saison, les 12 meilleurs Elo de chaque ville disputent leur championnat. Les champions de bar s'affrontent dans le Tournoi des Légendes : le vainqueur devient Joueur légendaire et joue gratuitement les Légendes suivantes."

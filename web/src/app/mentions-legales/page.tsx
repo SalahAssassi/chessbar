@@ -16,7 +16,7 @@ function Row({ label, value }: { label: string; value: string }) {
 
 export default function LegalNoticePage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
+    <div className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
       <PageHeader title="Mentions légales" />
       <dl>
         <Row label="Éditeur" value={LEGAL.company} />

@@ -51,7 +51,7 @@ export function LessonView({ params }: { params: Promise<{ slug: string; id: str
             Cours
           </Link>
         </nav>
-        <h1 className="text-4xl">{l.title}</h1>
+        <h1 className="text-4xl leading-[1.1] sm:text-5xl">{l.title}</h1>
       </header>
 
       {l.video_url ? (

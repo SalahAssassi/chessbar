@@ -31,7 +31,7 @@ export default function NotificationsPage() {
   });
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
+    <div className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
       <PageHeader
         title="Notifications"
         actions={

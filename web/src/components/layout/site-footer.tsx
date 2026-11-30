@@ -21,10 +21,13 @@ export function SiteFooter() {
           </p>
         </div>
         <nav aria-label="Liens utiles">
-          <ul className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-x-10 gap-y-2.5 text-sm sm:grid-cols-2">
             {LINKS.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className="text-muted-foreground hover:text-foreground">
+                <Link
+                  href={link.href}
+                  className="text-muted-foreground transition-colors hover:text-brass"
+                >
                   {link.label}
                 </Link>
               </li>

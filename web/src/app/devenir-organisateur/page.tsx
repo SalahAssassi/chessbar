@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function BecomeOrganizerPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
+    <div className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
       <PageHeader
         title="Devenir organisateur"
         description="Franchise ou ambassadeur : organise des tournois dans les bars de ta ville, avec nos outils d'appariement, de paiement et de classement."

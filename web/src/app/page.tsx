@@ -58,7 +58,7 @@ export default function HomePage() {
             <li key={feature.title} className="rounded-xl surface p-6">
               <feature.icon className="mb-3 size-7 text-brass" aria-hidden />
               <h3 className="mb-2 text-xl">{feature.title}</h3>
-              <p className="text-muted-foreground">{feature.text}</p>
+              <p className="leading-relaxed text-muted-foreground">{feature.text}</p>
             </li>
           ))}
         </ul>

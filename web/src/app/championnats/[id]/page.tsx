@@ -32,7 +32,7 @@ export async function generateMetadata({
 
 export default function FinalPage({ params }: PageProps<"/championnats/[id]">) {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10">
+    <div className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
       <Suspense fallback={<LoadingState label="Chargement de la phase finale" />}>
         <FinalDetail params={params} />
       </Suspense>
@@ -58,7 +58,7 @@ async function FinalDetail({ params }: Pick<PageProps<"/championnats/[id]">, "pa
         <p className="text-sm text-link">
           {final.kind_label} · {final.season_name}
         </p>
-        <h1 className="text-4xl">{finalTitle(final)}</h1>
+        <h1 className="text-4xl leading-[1.1] sm:text-5xl">{finalTitle(final)}</h1>
         <ul className="grid gap-2 text-muted-foreground sm:grid-cols-2">
           <li className="flex items-center gap-2">
             <CalendarIcon className="size-4" aria-hidden />

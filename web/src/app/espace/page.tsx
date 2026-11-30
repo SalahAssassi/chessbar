@@ -68,7 +68,7 @@ const TILES: Tile[] = [
 export default function SpacePage() {
   const { data: me, isPending, error, refetch } = useMe();
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
+    <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
       {isPending ? (
         <LoadingState rows={4} />
       ) : error || !me ? (

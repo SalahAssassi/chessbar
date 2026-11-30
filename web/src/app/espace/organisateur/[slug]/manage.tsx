@@ -138,14 +138,14 @@ export function ManageTournament({ params }: { params: Promise<{ slug: string }>
 
   if (tournament.isPending) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-10">
+      <div className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
         <LoadingState rows={4} />
       </div>
     );
   }
   if (tournament.error) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-10">
+      <div className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
         <ErrorState error={tournament.error} onRetry={() => tournament.refetch()} />
       </div>
     );
@@ -154,7 +154,7 @@ export function ManageTournament({ params }: { params: Promise<{ slug: string }>
   const taken = t.max_players - t.spots_left;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 py-10">
+    <div className="mx-auto max-w-5xl space-y-8 px-4 py-12 sm:py-16">
       <PageHeader
         title={t.title}
         description={`${formatDateTime(t.starts_at)} · ${t.venue.name}, ${t.venue.city}`}

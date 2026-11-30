@@ -35,7 +35,7 @@ const POINTS = [
 
 export default function BecomePartnerPage() {
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-10">
+    <div className="mx-auto max-w-4xl space-y-8 px-4 py-12 sm:py-16">
       <PageHeader
         title="Devenir bar partenaire"
         description="Des tournois d'échecs dans ton établissement, clés en main."
@@ -43,9 +43,9 @@ export default function BecomePartnerPage() {
       <ul className="grid gap-4 sm:grid-cols-2">
         {POINTS.map((p) => (
           <li key={p.title} className="rounded-xl surface p-5">
-            <p.icon className="mb-2 size-6 text-brass" aria-hidden />
-            <h2 className="text-xl">{p.title}</h2>
-            <p className="text-muted-foreground">{p.text}</p>
+            <p.icon className="mb-3 size-6 text-brass" aria-hidden />
+            <h2 className="mb-1.5 text-xl">{p.title}</h2>
+            <p className="leading-relaxed text-muted-foreground">{p.text}</p>
           </li>
         ))}
       </ul>

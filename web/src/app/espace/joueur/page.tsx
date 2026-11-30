@@ -206,7 +206,7 @@ function MyStats({ publicId }: { publicId: string }) {
 export default function PlayerSpacePage() {
   const { data: me, isPending, error, refetch } = useMe();
   return (
-    <div className="mx-auto max-w-6xl space-y-10 px-4 py-10">
+    <div className="mx-auto max-w-6xl space-y-10 px-4 py-12 sm:py-16">
       <PageHeader
         title="Mes tournois et tickets"
         actions={

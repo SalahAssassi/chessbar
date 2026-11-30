@@ -126,6 +126,21 @@
   h2,
   h3 {
     @apply font-heading tracking-tight;
+    /* Titres sur plusieurs lignes équilibrés, sans mot orphelin */
+    text-wrap: balance;
+  }
+  h1 {
+    letter-spacing: -0.02em;
+  }
+  p,
+  li,
+  dd {
+    /* Évite le mot isolé en fin de paragraphe */
+    text-wrap: pretty;
+  }
+  table {
+    /* Chiffres alignés en colonnes (classements, rapports) */
+    font-variant-numeric: tabular-nums;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;

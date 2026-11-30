@@ -8,7 +8,7 @@ export default function ManageTournamentPage({ params }: PageProps<"/espace/orga
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-5xl px-4 py-10">
+        <div className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
           <LoadingState rows={4} />
         </div>
       }

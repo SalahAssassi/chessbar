@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function AcademyPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
+    <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
       <PageHeader
         title="Académie"
         description="Vidéos, supports PDF et positions à rejouer sur l'échiquier : progresse à ton rythme."

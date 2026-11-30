@@ -35,7 +35,7 @@ async function Profile({ params }: Pick<PageProps<"/joueurs/[publicId]">, "param
     <div className="space-y-8">
       <header className="space-y-2">
         <p className="text-sm font-semibold tracking-widest text-brass uppercase">Profil joueur</p>
-        <h1 className="text-4xl">{player.name}</h1>
+        <h1 className="text-4xl leading-[1.1] sm:text-5xl">{player.name}</h1>
       </header>
       {badges.length ? (
         <ul aria-label="Badges" className="flex flex-wrap gap-2">
@@ -59,7 +59,7 @@ async function Profile({ params }: Pick<PageProps<"/joueurs/[publicId]">, "param
 
 export default function PlayerPage({ params }: PageProps<"/joueurs/[publicId]">) {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
+    <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
       <Suspense fallback={<LoadingState rows={4} label="Chargement du profil" />}>
         <Profile params={params} />
       </Suspense>

@@ -47,7 +47,7 @@ const PROCESSORS = [
 
 export default function PrivacyPage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-8 px-4 py-10">
+    <div className="mx-auto max-w-3xl space-y-8 px-4 py-12 sm:py-16">
       <PageHeader
         title="Politique de confidentialité"
         description={`Responsable du traitement : ${LEGAL.company || MISSING}. Contact : ${LEGAL.email || MISSING}.`}

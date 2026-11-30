@@ -178,7 +178,7 @@ function DeleteAccount() {
 export default function ProfilePage() {
   const { data: me, isPending, error, refetch } = useMe();
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-10">
+    <div className="mx-auto max-w-3xl space-y-6 px-4 py-12 sm:py-16">
       <PageHeader title="Mon profil" />
       {isPending ? (
         <LoadingState />

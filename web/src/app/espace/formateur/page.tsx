@@ -88,7 +88,7 @@ export default function CoachSpacePage() {
   const salesBy = new Map(sales.data?.courses.map((c) => [c.slug, c]) ?? []);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-10">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-12 sm:py-16">
       <PageHeader
         title="Mes cours"
         description="Crée tes cours, suis tes ventes et tes reversements."

@@ -39,7 +39,7 @@ export async function generateMetadata({
 function TournamentSkeleton() {
   return (
     <div
-      className="mx-auto max-w-6xl space-y-6 px-4 py-10"
+      className="mx-auto max-w-6xl space-y-6 px-4 py-12 sm:py-16"
       role="status"
       aria-label="Chargement du tournoi"
     >
@@ -94,7 +94,7 @@ async function TournamentDetail({ params }: Pick<PageProps<"/tournois/[slug]">, 
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
+    <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
       <script
         type="application/ld+json"
         // JSON sérialisé côté serveur ; « < » échappé pour empêcher toute fermeture de balise
@@ -119,7 +119,7 @@ async function TournamentDetail({ params }: Pick<PageProps<"/tournois/[slug]">, 
                 {tournament.final.city ? ` · ${tournament.final.city}` : ""} — réservé aux qualifiés
               </Link>
             ) : null}
-            <h1 className="text-4xl">{tournament.title}</h1>
+            <h1 className="text-4xl leading-[1.1] sm:text-5xl">{tournament.title}</h1>
             <ul className="grid gap-2 text-muted-foreground sm:grid-cols-2">
               <li className="flex items-center gap-2">
                 <CalendarIcon className="size-4" aria-hidden />

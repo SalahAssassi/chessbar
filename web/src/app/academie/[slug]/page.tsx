@@ -30,7 +30,7 @@ async function CourseHeader({ params }: Pick<PageProps<"/academie/[slug]">, "par
     <>
       <header className="space-y-3">
         <Badge variant="outline">{LEVEL_LABELS[course.level]}</Badge>
-        <h1 className="text-4xl">{course.title}</h1>
+        <h1 className="text-4xl leading-[1.1] sm:text-5xl">{course.title}</h1>
         <p className="text-muted-foreground">Par {course.coach_name}</p>
         {course.description ? (
           <p className="max-w-prose whitespace-pre-line">{course.description}</p>
@@ -45,7 +45,7 @@ async function CourseHeader({ params }: Pick<PageProps<"/academie/[slug]">, "par
 
 export default function CoursePage({ params }: PageProps<"/academie/[slug]">) {
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-10">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-12 sm:py-16">
       <Suspense fallback={<LoadingState rows={4} label="Chargement du cours" />}>
         <CourseHeader params={params} />
       </Suspense>

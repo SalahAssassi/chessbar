@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function RankingsPage() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10">
+    <div className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
       <PageHeader
         title="Classements"
         description="Elo interne mis à jour à chaque partie. Saisons : janvier–juin et juillet–décembre."

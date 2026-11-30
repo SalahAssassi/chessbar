@@ -18,7 +18,7 @@ export default function TermsPage() {
     .map((p) => p.trim())
     .filter(Boolean);
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
+    <div className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
       <PageHeader title="Conditions générales" />
       {paragraphs.length ? (
         <div className="space-y-4">

@@ -24,14 +24,16 @@ export function CourseCard({ course }: { course: CourseSummary }) {
       className="group flex h-full surface-interactive flex-col gap-2 rounded-xl p-5"
     >
       <div className="flex items-start justify-between gap-2">
-        <h3 className="font-heading text-xl transition-colors group-hover:text-brass">
+        <h3 className="font-heading text-xl leading-snug transition-colors group-hover:text-brass">
           {course.title}
         </h3>
         <Badge variant="outline">
           {course.price_cents ? euros(course.price_cents) : "Gratuit"}
         </Badge>
       </div>
-      {course.summary ? <p className="text-sm text-muted-foreground">{course.summary}</p> : null}
+      {course.summary ? (
+        <p className="text-sm leading-relaxed text-muted-foreground">{course.summary}</p>
+      ) : null}
       <p className="mt-auto flex items-center gap-2 pt-2 text-sm text-muted-foreground">
         <BookOpenIcon className="size-4" aria-hidden />
         {plural(course.lessons_count, "leçon")} · par {course.coach_name}
@@ -62,9 +64,9 @@ export function Catalog() {
         const items = courses.data.results.filter((c) => c.level === level);
         if (!items.length) return null;
         return (
-          <section key={level} aria-labelledby={`niveau-${level}`} className="space-y-3">
-            <div>
-              <h2 id={`niveau-${level}`} className="text-2xl">
+          <section key={level} aria-labelledby={`niveau-${level}`} className="space-y-5">
+            <div className="space-y-1.5">
+              <h2 id={`niveau-${level}`} className="text-2xl sm:text-3xl">
                 {LEVEL_LABELS[level]}
               </h2>
               <p className="text-muted-foreground">{INTROS[level]}</p>

@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function PricingPage() {
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10">
+    <div className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
       <PageHeader
         title="Tarifs"
         description="Joue au ticket, en pack ou avec un abonnement : paiement sécurisé par Stripe."

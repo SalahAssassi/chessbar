@@ -212,7 +212,7 @@ export default function VenueSpacePage() {
   const current = venues.data?.find((v) => v.slug === selected) ?? venues.data?.[0];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-10">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-12 sm:py-16">
       <PageHeader
         title="Mon bar"
         description="Tournois accueillis, revenus, factures et reversements."

@@ -276,7 +276,7 @@ export function Booking({ tournament }: { tournament: Tournament }) {
         <CardTitle className="flex items-baseline justify-between gap-2">
           <span className="font-heading text-2xl">{priceLabel(tournament.ticket_price_cents)}</span>
           {tournament.status === "published" ? (
-            <span className="text-sm font-normal text-muted-foreground">
+            <span className="font-sans text-sm font-normal text-muted-foreground tabular-nums">
               {tournament.spots_left === 0
                 ? "Complet"
                 : `${plural(tournament.spots_left, "place")} sur ${tournament.max_players}`}
