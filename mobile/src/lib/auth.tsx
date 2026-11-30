@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-import { api, setSessionExpiredHandler } from './api';
+import { api, isTransient, setSessionExpiredHandler } from './api';
 import { clearTokens, readTokens, saveTokens, type Tokens } from './tokens';
 import type { Me } from './types';
 
@@ -21,6 +21,8 @@ export type RegisterData = {
 
 type AuthValue = {
   status: Status;
+  /** Vrai quand la déconnexion vient d'une session expirée (et non d'un clic). */
+  sessionExpired: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (data: RegisterData) => Promise<void>;
   logout: () => Promise<void>;
@@ -33,6 +35,7 @@ export const ME_KEY = ['me'] as const;
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const client = useQueryClient();
   const [status, setStatus] = useState<Status>('loading');
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   useEffect(() => {
     readTokens()
@@ -45,7 +48,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     client.clear(); // aucune donnée du compte précédent ne reste en mémoire
   }, [client]);
 
-  useEffect(() => setSessionExpiredHandler(signOut), [signOut]);
+  useEffect(
+    () =>
+      setSessionExpiredHandler(() => {
+        setSessionExpired(true);
+        signOut();
+      }),
+    [signOut],
+  );
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -56,6 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       await saveTokens(tokens);
       client.clear();
+      setSessionExpired(false);
       setStatus('signedIn');
     },
     [client],
@@ -71,12 +82,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await clearTokens();
+    setSessionExpired(false);
     signOut();
   }, [signOut]);
 
   const value = useMemo(
-    () => ({ status, login, register, logout }),
-    [status, login, register, logout],
+    () => ({ status, sessionExpired, login, register, logout }),
+    [status, sessionExpired, login, register, logout],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -87,12 +99,19 @@ export function useAuth(): AuthValue {
   return value;
 }
 
-/** Utilisateur connecté (null si personne n'est connecté). */
+/** Délai entre deux tentatives quand le serveur est injoignable. */
+export const ME_RETRY_MS = 10_000;
+
+/**
+ * Utilisateur connecté. Si le serveur est injoignable, le profil est redemandé toutes
+ * les 10 s (et au retour au premier plan) : le prénom revient dès que la connexion revient.
+ */
 export function useMe() {
   const { status } = useAuth();
   return useQuery({
     queryKey: ME_KEY,
     enabled: status === 'signedIn',
     queryFn: () => api<Me>('accounts/me'),
+    refetchInterval: (query) => (isTransient(query.state.error) ? ME_RETRY_MS : false),
   });
 }

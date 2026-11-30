@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { ApiError } from '@/lib/api';
 
 // --- Texte ------------------------------------------------------------------------------------
 type Variant = 'title' | 'heading' | 'body' | 'muted' | 'label' | 'error' | 'link';
@@ -152,12 +153,31 @@ export function LoadingState({ label = 'Chargement…' }: { label?: string }) {
   );
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+/** En développement seulement : adresse de l'API appelée, pour diagnostiquer d'un coup d'œil. */
+export function DevApiHint({ error }: { error: unknown }) {
+  if (!__DEV__ || !(error instanceof ApiError) || !error.url) return null;
+  return (
+    <AppText variant="muted" style={[styles.center, styles.hint]} selectable>
+      {`API : ${error.url}${error.status ? ` (HTTP ${error.status})` : ''}`}
+    </AppText>
+  );
+}
+
+export function ErrorState({
+  message,
+  onRetry,
+  error,
+}: {
+  message: string;
+  onRetry?: () => void;
+  error?: unknown;
+}) {
   return (
     <Card style={styles.state} accessibilityRole="alert">
       <AppText variant="error" style={styles.center}>
         {message}
       </AppText>
+      <DevApiHint error={error} />
       {onRetry ? <Button label="Réessayer" variant="outline" onPress={onRetry} /> : null}
     </Card>
   );
@@ -202,4 +222,5 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.md, gap: Spacing.sm },
   state: { alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, padding: Spacing.lg },
   center: { textAlign: 'center' },
+  hint: { fontSize: 12 },
 });

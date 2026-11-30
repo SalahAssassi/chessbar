@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, Screen } from '@/components/ui';
+import { AppText, Button, Card, DevApiHint, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { errorMessage } from '@/lib/api';
 import { useAuth, useMe } from '@/lib/auth';
 
 export default function HomeScreen() {
-  const { status } = useAuth();
+  const { status, sessionExpired } = useAuth();
   const me = useMe();
   const name = me.data?.first_name;
 
@@ -21,6 +22,13 @@ export default function HomeScreen() {
       {status === 'signedIn' ? (
         <Card>
           <AppText variant="heading">{name ? `Bonjour ${name} !` : 'Bonjour !'}</AppText>
+          {me.error && !name ? (
+            // Le prénom reviendra tout seul : le profil est redemandé régulièrement
+            <>
+              <AppText variant="error">{errorMessage(me.error)}</AppText>
+              <DevApiHint error={me.error} />
+            </>
+          ) : null}
           <AppText variant="muted">
             Les tournois, la carte des bars et ton espace joueur arrivent dans les prochaines
             versions de l&apos;application.
@@ -28,6 +36,9 @@ export default function HomeScreen() {
         </Card>
       ) : (
         <Card>
+          {sessionExpired ? (
+            <AppText variant="error">Ta session a expiré. Reconnecte-toi pour continuer.</AppText>
+          ) : null}
           <AppText variant="heading">Rejoins les joueurs ChessBar</AppText>
           <AppText variant="muted">
             Crée ton compte pour réserver tes tournois et suivre ton classement.
