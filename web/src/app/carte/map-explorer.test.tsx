@@ -290,4 +290,25 @@ describe("aperçu de la carte", () => {
     expect(paris.y).toBeCloseTo(71.2, 0);
     expect(previewPosition(80, 60)).toEqual({ x: 100, y: 0 });
   });
+
+  it("recadre l'aperçu sur l'étendue des bars, sans sortir de l'Europe", async () => {
+    const { EUROPE_BOUNDS, previewBounds, previewPosition } = await import("./data");
+    expect(previewBounds([])).toEqual(EUROPE_BOUNDS);
+
+    const paris = { latitude: 48.86, longitude: 2.35 };
+    const lyon = { latitude: 45.76, longitude: 4.83 };
+    const bounds = previewBounds([paris, lyon]);
+    // Étendue minimale 8° × 5°, plus 30 % de marge, centrée sur les deux villes
+    expect(bounds[2] - bounds[0]).toBeCloseTo(10.4, 5);
+    expect(bounds[3] - bounds[1]).toBeCloseTo(6.5, 5);
+    for (const city of [paris, lyon]) {
+      const { x, y } = previewPosition(city.latitude, city.longitude, bounds);
+      expect(x).toBeGreaterThan(10);
+      expect(x).toBeLessThan(90);
+      expect(y).toBeGreaterThan(10);
+      expect(y).toBeLessThan(90);
+    }
+    // Un bar aux confins reste dans les limites de la carte européenne
+    expect(previewBounds([{ latitude: 71.9, longitude: 44.9 }])[3]).toBeLessThanOrEqual(72);
+  });
 });
