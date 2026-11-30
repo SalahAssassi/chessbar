@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
-import { AppText, Button, DevApiHint, Field, Screen } from '@/components/ui';
+import { AppText, Button, DevApiHint, EmailField, PasswordField, Screen } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
@@ -39,24 +39,8 @@ export default function LoginScreen() {
 
   return (
     <Screen>
-      <Field
-        label="Email"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        textContentType="emailAddress"
-      />
-      <Field
-        label="Mot de passe"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoComplete="current-password"
-        textContentType="password"
-        onSubmitEditing={submit}
-      />
+      <EmailField value={email} onChangeText={setEmail} />
+      <PasswordField value={password} onChangeText={setPassword} onSubmitEditing={submit} />
       {error ? (
         <AppText variant="error" accessibilityLiveRegion="polite">
           {error}

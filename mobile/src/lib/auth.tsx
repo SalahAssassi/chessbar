@@ -32,6 +32,11 @@ const AuthContext = createContext<AuthValue | null>(null);
 
 export const ME_KEY = ['me'] as const;
 
+/** Même normalisation que l'API : sans espaces et en minuscules. */
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const client = useQueryClient();
   const [status, setStatus] = useState<Status>('loading');
@@ -61,7 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (email: string, password: string) => {
       const tokens = await api<Tokens>('auth/token', {
         method: 'POST',
-        json: { email, password },
+        json: { email: normalizeEmail(email), password },
         auth: false,
       });
       await saveTokens(tokens);
@@ -74,8 +79,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = useCallback(
     async (data: RegisterData) => {
-      await api<Me>('accounts/register', { method: 'POST', json: data, auth: false });
-      await login(data.email, data.password);
+      const email = normalizeEmail(data.email);
+      await api<Me>('accounts/register', {
+        method: 'POST',
+        json: { ...data, email },
+        auth: false,
+      });
+      await login(email, data.password);
     },
     [login],
   );

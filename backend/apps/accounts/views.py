@@ -10,7 +10,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from . import dashboard, gdpr, services
 from .audit import audit
-from .models import AuditLog
+from .models import AuditLog, normalize_email_address
 from .serializers import (
     AccountDeleteSerializer,
     MeSerializer,
@@ -24,7 +24,7 @@ class EmailTokenObtainSerializer(TokenObtainPairSerializer):
     """Connexion insensible à la casse de l'email."""
 
     def validate(self, attrs):
-        attrs[self.username_field] = attrs[self.username_field].strip().lower()
+        attrs[self.username_field] = normalize_email_address(attrs[self.username_field])
         return super().validate(attrs)
 
 

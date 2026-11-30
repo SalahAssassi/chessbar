@@ -1,7 +1,7 @@
 from django.contrib.auth import password_validation
 from rest_framework import serializers
 
-from .models import OrganizerApplication, User
+from .models import OrganizerApplication, User, normalize_email_address
 from .services import SELF_SERVICE_ROLES
 
 AVATAR_MAX_BYTES = 2 * 1024 * 1024
@@ -30,6 +30,12 @@ class RegisterSerializer(serializers.Serializer):
     accept_terms = serializers.BooleanField(write_only=True)
     marketing_opt_in = serializers.BooleanField(default=False)
     referral_code = serializers.CharField(max_length=12, required=False, allow_blank=True)
+
+    def validate_email(self, value):
+        email = normalize_email_address(value)
+        if User.objects.filter(email__iexact=email).exists():
+            raise serializers.ValidationError("Un compte existe déjà avec cet email.")
+        return email
 
     def validate_accept_terms(self, value):
         if not value:

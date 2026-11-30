@@ -12,10 +12,11 @@ import { Field, FormError } from "@/components/forms/field";
 import { Button } from "@/components/ui/button";
 import { ME_KEY } from "@/hooks/use-me";
 import { ApiError, auth } from "@/lib/api";
+import { EMAIL_INPUT, emailSchema, passwordInput } from "@/lib/email";
 import { safeNext } from "@/lib/navigation";
 
 const schema = z.object({
-  email: z.email("Adresse email invalide."),
+  email: emailSchema,
   password: z.string().min(1, "Saisis ton mot de passe."),
 });
 
@@ -47,15 +48,13 @@ export function LoginForm() {
       <FormError message={error} />
       <Field
         label="Email"
-        type="email"
-        autoComplete="email"
+        {...EMAIL_INPUT}
         error={errors.email?.message}
         {...form.register("email")}
       />
       <Field
         label="Mot de passe"
-        type="password"
-        autoComplete="current-password"
+        {...passwordInput(false)}
         error={errors.password?.message}
         {...form.register("password")}
       />

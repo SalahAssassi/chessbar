@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
-import { AppText, Button, Field, Screen } from '@/components/ui';
+import { AppText, Button, EmailField, Field, PasswordField, Screen } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiError } from '@/lib/api';
@@ -107,21 +107,11 @@ export default function RegisterScreen() {
         autoComplete="family-name"
         error={errors.last_name}
       />
-      <Field
-        label="Email"
-        value={data.email}
-        onChangeText={(v) => set('email', v)}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        error={errors.email}
-      />
-      <Field
-        label="Mot de passe"
+      <EmailField value={data.email} onChangeText={(v) => set('email', v)} error={errors.email} />
+      <PasswordField
+        isNew
         value={data.password}
         onChangeText={(v) => set('password', v)}
-        secureTextEntry
-        autoComplete="new-password"
         error={errors.password}
       />
       <Field
