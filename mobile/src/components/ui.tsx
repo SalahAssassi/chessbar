@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, Palette, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiError } from '@/lib/api';
 
@@ -52,12 +52,16 @@ export function Button({
 }: {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'outline';
+  /** danger : action définitive (suppression), en rubis. */
+  variant?: 'primary' | 'outline' | 'danger';
   loading?: boolean;
   disabled?: boolean;
 }) {
   const t = useTheme();
   const primary = variant === 'primary';
+  const danger = variant === 'danger';
+  const fill = primary ? t.accent : danger ? Palette.ruby : 'transparent';
+  const color = primary ? t.onAccent : danger ? Palette.ivory : t.text;
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -68,16 +72,16 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         {
-          backgroundColor: primary ? t.accent : 'transparent',
-          borderColor: primary ? t.accent : t.border,
+          backgroundColor: fill,
+          borderColor: variant === 'outline' ? t.border : fill,
           opacity: inactive ? 0.5 : pressed ? 0.85 : 1,
         },
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={primary ? t.onAccent : t.text} />
+        <ActivityIndicator color={color} />
       ) : (
-        <Text style={[styles.buttonLabel, { color: primary ? t.onAccent : t.text }]}>{label}</Text>
+        <Text style={[styles.buttonLabel, { color }]}>{label}</Text>
       )}
     </Pressable>
   );

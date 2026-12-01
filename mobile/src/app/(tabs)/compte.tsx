@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 
 import {
@@ -16,7 +15,6 @@ import { AppText, Button, Card, ErrorState, LoadingState, Screen } from '@/compo
 import { useUnread } from '@/hooks/use-unread';
 import { errorMessage } from '@/lib/api';
 import { ME_KEY, useAuth, useMe } from '@/lib/auth';
-import { SITE_URL } from '@/lib/config';
 import { ROLE_LABELS } from '@/lib/types';
 
 /** Espace joueur : carte joueur, tickets, abonnement, tournois, Elo et statistiques. */
@@ -102,9 +100,9 @@ export default function PlayerSpaceScreen() {
           <Section title="Mon compte">
             <AppText variant="muted">{me.data.email}</AppText>
             <Button
-              label="Gérer mon compte sur le site"
+              label="Mon profil et mes données"
               variant="outline"
-              onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/espace/profil`)}
+              onPress={() => router.push('/profil')}
             />
             <Button label="Me déconnecter" variant="outline" onPress={() => logout()} />
           </Section>

@@ -131,6 +131,13 @@ function Navigation() {
             name="offres"
             options={{ title: 'Packs et abonnements', headerBackTitle: 'Retour' }}
           />
+          {/* Profil : seulement pour une personne connectée */}
+          <Stack.Protected guard={status === 'signedIn'}>
+            <Stack.Screen
+              name="profil"
+              options={{ title: 'Mon profil', headerBackTitle: 'Retour' }}
+            />
+          </Stack.Protected>
           {/* Connexion et inscription : seulement si personne n'est connecté */}
           <Stack.Protected guard={status === 'signedOut'}>
             <Stack.Screen
