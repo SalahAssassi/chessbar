@@ -96,6 +96,11 @@ export default function PlayerSpaceScreen() {
           </Section>
           <Section title="Mon classement">
             <MyStats publicId={me.data.public_id} />
+            <Button
+              label="Voir le classement complet"
+              variant="outline"
+              onPress={() => router.push('/classements')}
+            />
           </Section>
           <Section title="Mon compte">
             <AppText variant="muted">{me.data.email}</AppText>

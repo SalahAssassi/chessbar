@@ -120,6 +120,22 @@ function Navigation() {
             options={{ title: 'Leçon', headerBackTitle: 'Retour' }}
           />
           <Stack.Screen
+            name="classements"
+            options={{ title: 'Classements', headerBackTitle: 'Retour' }}
+          />
+          <Stack.Screen
+            name="championnats/index"
+            options={{ title: 'Phases finales', headerBackTitle: 'Retour' }}
+          />
+          <Stack.Screen
+            name="championnats/[id]"
+            options={{ title: 'Phase finale', headerBackTitle: 'Retour' }}
+          />
+          <Stack.Screen
+            name="joueurs/[publicId]"
+            options={{ title: 'Joueur', headerBackTitle: 'Retour' }}
+          />
+          <Stack.Screen
             name="notifications"
             options={{ title: 'Notifications', headerBackTitle: 'Retour' }}
           />

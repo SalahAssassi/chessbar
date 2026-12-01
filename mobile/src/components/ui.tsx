@@ -87,6 +87,48 @@ export function Button({
   );
 }
 
+// --- Pastilles de choix (un seul choix possible) ------------------------------------------------
+export function Chips<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  /** Nom du groupe, lu par VoiceOver. */
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const t = useTheme();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.chips}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
+            onPress={() => onChange(option.value)}
+            style={[
+              styles.chip,
+              {
+                borderColor: selected ? t.accent : t.border,
+                backgroundColor: selected ? t.accent : 'transparent',
+              },
+            ]}
+          >
+            <Text style={[styles.chipText, { color: selected ? t.onAccent : t.text }]}>
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 // --- Champ de formulaire ---------------------------------------------------------------------
 export function Field({
   label,
@@ -263,6 +305,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonLabel: { fontFamily: Fonts.bold, fontSize: 16 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  chip: {
+    minHeight: 44,
+    paddingHorizontal: Spacing.md,
+    borderWidth: 1,
+    borderRadius: 999,
+    justifyContent: 'center',
+  },
+  chipText: { fontFamily: Fonts.medium, fontSize: 15 },
   field: { gap: Spacing.xs },
   input: {
     minHeight: 48,

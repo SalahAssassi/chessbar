@@ -1,52 +1,22 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useDeferredValue, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  SectionList,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 
 import { TournamentCard } from '@/components/tournament-card';
-import { AppText, EmptyState, ErrorState, Field, LoadingState, Screen } from '@/components/ui';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import {
+  AppText,
+  Chips,
+  EmptyState,
+  ErrorState,
+  Field,
+  LoadingState,
+  Screen,
+} from '@/components/ui';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { api, errorMessage, type Paginated } from '@/lib/api';
 import { groupByDay, PERIODS, type Period, tournamentsQuery } from '@/lib/tournaments';
 import type { Tournament } from '@/lib/types';
-
-function PeriodChips({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
-  const t = useTheme();
-  return (
-    <View accessibilityRole="radiogroup" accessibilityLabel="Période" style={styles.chips}>
-      {PERIODS.map((p) => {
-        const selected = p.value === value;
-        return (
-          <Pressable
-            key={p.value}
-            accessibilityRole="radio"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(p.value)}
-            style={[
-              styles.chip,
-              {
-                borderColor: selected ? t.accent : t.border,
-                backgroundColor: selected ? t.accent : 'transparent',
-              },
-            ]}
-          >
-            <Text style={[styles.chipText, { color: selected ? t.onAccent : t.text }]}>
-              {p.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 
 export default function TournamentsScreen() {
   const t = useTheme();
@@ -81,7 +51,7 @@ export default function TournamentsScreen() {
         autoCorrect={false}
         returnKeyType="search"
       />
-      <PeriodChips value={days} onChange={setDays} />
+      <Chips label="Période" options={PERIODS} value={days} onChange={setDays} />
     </View>
   );
 
@@ -142,15 +112,6 @@ export default function TournamentsScreen() {
 
 const styles = StyleSheet.create({
   header: { gap: Spacing.md, paddingBottom: Spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: Spacing.md,
-    borderWidth: 1,
-    borderRadius: 999,
-    justifyContent: 'center',
-  },
-  chipText: { fontFamily: Fonts.medium, fontSize: 15 },
   day: { paddingTop: Spacing.md, paddingBottom: Spacing.sm, borderRadius: Radius.md },
   separator: { height: Spacing.sm },
   list: { paddingBottom: Spacing.xl },

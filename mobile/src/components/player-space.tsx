@@ -301,7 +301,7 @@ export function MyStats({ publicId }: { publicId: string }) {
     queryKey: ['player-stats', publicId],
     queryFn: () => api<PlayerStats>(`ratings/players/${publicId}`),
   });
-  if (query.isPending) return <LoadingState label="Chargement de tes statistiques" />;
+  if (query.isPending) return <LoadingState label="Chargement des statistiques" />;
   if (query.error) {
     return (
       <ErrorState

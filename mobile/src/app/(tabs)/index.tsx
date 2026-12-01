@@ -40,6 +40,11 @@ export default function HomeScreen() {
             onPress={() => router.push('/carte')}
           />
           <Button
+            label="Classements et championnats"
+            variant="outline"
+            onPress={() => router.push('/classements')}
+          />
+          <Button
             label="Mon espace joueur"
             variant="outline"
             onPress={() => router.push('/compte')}
@@ -64,6 +69,11 @@ export default function HomeScreen() {
             label="Voir les prochains tournois"
             variant="outline"
             onPress={() => router.push('/tournois')}
+          />
+          <Button
+            label="Classements et championnats"
+            variant="outline"
+            onPress={() => router.push('/classements')}
           />
         </Card>
       )}

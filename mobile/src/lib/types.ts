@@ -192,3 +192,48 @@ export type ReferralSummary = {
   /** Réduction accordée au parrain au premier abonnement d'un filleul. */
   reward_cents: number;
 };
+
+// --- Classements et championnats (M10) --------------------------------------------------------
+
+export type Season = { id: number; name: string; starts_on: string; ends_on: string };
+
+export type LeaderboardRow = {
+  rank: number;
+  public_id: string;
+  name: string;
+  rating: number;
+  games: number;
+};
+
+export type PublicPlayer = { name: string; public_id: string };
+
+export type SeasonFinal = {
+  id: number;
+  kind: FinalKind;
+  kind_label: string;
+  city: string;
+  season: number;
+  season_name: string;
+  tournament: {
+    slug: string;
+    title: string;
+    starts_at: string;
+    status: TournamentStatus;
+    ticket_price_cents: number;
+    venue_name: string;
+    venue_city: string;
+  };
+  winner: PublicPlayer | null;
+  qualifiers_count: number;
+};
+
+export type SeasonFinalDetail = SeasonFinal & {
+  qualifications: {
+    player: PublicPlayer;
+    reason: MyQualification['reason'];
+    reason_label: string;
+    rank: number | null;
+    rating: number;
+    venue_name: string | null;
+  }[];
+};

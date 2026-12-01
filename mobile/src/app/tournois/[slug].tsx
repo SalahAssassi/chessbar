@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Booking } from '@/components/booking';
@@ -54,9 +54,20 @@ export default function TournamentScreen() {
           <>
             <View style={styles.header}>
               {tournament.final ? (
-                <AppText variant="label" style={{ color: t.accent }}>
-                  {tournament.final.kind_label} · {tournament.final.city}
-                </AppText>
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityHint="Ouvre la liste des joueurs qualifiés"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/championnats/[id]',
+                      params: { id: String(tournament.final?.id) },
+                    })
+                  }
+                >
+                  <AppText variant="label" style={{ color: t.accent }}>
+                    {tournament.final.kind_label} · {tournament.final.city} · Voir les qualifiés
+                  </AppText>
+                </Pressable>
               ) : null}
               <AppText variant="title">{tournament.title}</AppText>
               <SpotsBadge tournament={tournament} />
