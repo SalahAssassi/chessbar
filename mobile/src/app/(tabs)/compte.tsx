@@ -15,6 +15,7 @@ import { AppText, Button, Card, ErrorState, LoadingState, Screen } from '@/compo
 import { useUnread } from '@/hooks/use-unread';
 import { errorMessage } from '@/lib/api';
 import { ME_KEY, useAuth, useMe } from '@/lib/auth';
+import { canOrganize } from '@/lib/organizer';
 import { ROLE_LABELS } from '@/lib/types';
 
 /** Espace joueur : carte joueur, tickets, abonnement, tournois, Elo et statistiques. */
@@ -77,6 +78,12 @@ export default function PlayerSpaceScreen() {
             {me.data.city ? ` · ${me.data.city}` : ''}
           </AppText>
           <MyPlayerCard />
+          {canOrganize(me.data.role) ? (
+            <Button
+              label="Organisation : mes tournois et résultats"
+              onPress={() => router.push('/organisation')}
+            />
+          ) : null}
           <Button
             label={
               unread ? `Notifications (${unread} non lue${unread > 1 ? 's' : ''})` : 'Notifications'

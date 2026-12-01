@@ -153,6 +153,18 @@ function Navigation() {
               name="profil"
               options={{ title: 'Mon profil', headerBackTitle: 'Retour' }}
             />
+            <Stack.Screen
+              name="organisation/index"
+              options={{ title: 'Organisation', headerBackTitle: 'Retour' }}
+            />
+            <Stack.Screen
+              name="organisation/nouveau"
+              options={{ title: 'Nouveau tournoi', headerBackTitle: 'Retour' }}
+            />
+            <Stack.Screen
+              name="organisation/[slug]"
+              options={{ title: 'Gérer le tournoi', headerBackTitle: 'Retour' }}
+            />
           </Stack.Protected>
           {/* Connexion et inscription : seulement si personne n'est connecté */}
           <Stack.Protected guard={status === 'signedOut'}>

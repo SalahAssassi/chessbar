@@ -133,6 +133,7 @@ export function Chips<T extends string>({
 export function Field({
   label,
   error,
+  style,
   ...props
 }: TextInputProps & { label: string; error?: string }) {
   const t = useTheme();
@@ -149,6 +150,7 @@ export function Field({
             backgroundColor: t.surface,
             borderColor: error ? t.danger : t.border,
           },
+          style,
         ]}
         {...props}
       />

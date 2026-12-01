@@ -237,3 +237,17 @@ export type SeasonFinalDetail = SeasonFinal & {
     venue_name: string | null;
   }[];
 };
+
+// --- Organisation (M11) -----------------------------------------------------------------------
+
+/** Bar de la carte (venues/map), utilisé pour choisir le lieu d'un tournoi. */
+export type VenuePin = {
+  id: number;
+  slug: string;
+  name: string;
+  city: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  upcoming_tournaments: number;
+};
